@@ -82,11 +82,17 @@ a `listarVentas` con el negocio activo y conserva los filtros al refrescar o al
 recuperar una página fuera de rango. `desde` es ISO 8601 con zona al inicio del
 día y `hasta` el inicio del día siguiente (exclusivo). Sin `listar_ventas` no se
 monta tabla ni se consulta el listado: con `registrar_venta` o `anular_venta` se
-ofrece apertura por ID entero positivo y seguro (F8). Kelvin mantiene selección
-y `refreshKey` locales; F8 montará el panel con `ventaId`/`refreshKey` y F9
-usará `onAnulada` para incrementar ese refresco sin borrar filtros. Abrir
-anulación exige `anular_venta` y venta confirmada; su formulario mantiene
-pending, cancelación, foco y errores mediante FormModal.
+ofrece apertura por ID entero positivo y seguro (F8). F8 ya monta
+`DetalleVentaPanel` con `ventaId`/`refreshKey` desde selección o ID conocido:
+muestra el snapshot inmutable (SKU/nombre/unidad/cantidad/precio/subtotal),
+total, vendedor, observaciones, fecha, estado y anulación auditada, sin editar
+ni mezclar el producto actual. `MovimientosVenta` pagina los vínculos con solo
+`page` mediante `listarMovimientosVenta`, sin `listar_movimientos` ni catálogo.
+El detalle es `role="region"`, nunca diálogo; el botón «Solicitar anulación»
+solo alimenta el callback de F9, que abrirá el único FormModal. Kelvin mantiene
+selección, cierre y `refreshKey` locales; F9 usará `onAnulada` para incrementar
+ese refresco sin borrar filtros. Abrir anulación exige `anular_venta` y venta
+confirmada; su formulario mantiene pending, cancelación, foco y errores.
 
 `erroresLineaVenta(errors, snapshotEnviado, productoId)` traduce
 `detalles.N.campo` a errores de una fila según el orden enviado, aunque la vista
@@ -112,14 +118,19 @@ foco, Tab/Escape/busy y desmontaje; no se presenta como confirmación funcional.
 ambos estados, importes/fechas legibles, búsqueda por observaciones/nombre/SKU,
 filtros con zona y rango exclusivo, paginación, vacío, error/reintento,
 recuperación de página sin perder filtros, apertura por ID seguro, permiso
-aislado, tenant ajeno, inactivos y descarte de respuestas tardías. Las pruebas
-DOM no sustituyen revisión visual ni integración de ventas; F3 (#97) validará
+aislado, tenant ajeno, inactivos y descarte de respuestas tardías.
+`verificar-ventas-detalle.mjs`, incluido en la suite común, comprueba detalle
+canónico y anulación auditada, snapshot con producto inactivo, trazabilidad
+paginada y recuperación de página, permisos alternativos sin listado ni catálogo,
+ID ajeno, error/reintento, cierre, lectura accesible, controles de F9 sin modal
+anidado y refresco tras anulación sin datos previos. Las pruebas DOM no
+sustituyen revisión visual ni integración de ventas; F3 (#97) validará
 HTTP/PostgreSQL y navegador tras los módulos correspondientes.
 
-Resultados del 27/11/2026: `npm.cmd run lint`, `npm.cmd run build`,
+Resultados del 28/11/2026: `npm.cmd run lint`, `npm.cmd run build`,
 `npm.cmd run test:ventas-base`, `npm.cmd run test:ventas-api`,
-`npm.cmd run test:ventas-listado` y `npm.cmd test`: correctos. La suite completa
-conserva regresiones de fases 1/2.
+`npm.cmd run test:ventas-listado`, `npm.cmd run test:ventas-detalle` y
+`npm.cmd test`: correctos. La suite completa conserva regresiones de fases 1/2.
 Se corrigió una espera fija en `verificar-flujos.mjs`: ahora espera el catálogo
 de permisos paginado antes de comprobar sus nombres, sin retirar la validación.
 No se ejecutó integración HTTP/PostgreSQL de ventas ni revisión visual nueva:

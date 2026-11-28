@@ -58,7 +58,7 @@ function formulario(etiqueta, exigir = true) {
   if (exigir) assert.ok(elemento, 'No existe el formulario ' + etiqueta)
   return elemento
 }
-function filas() { return [...document.querySelectorAll('table tbody tr')] }
+function filas() { return [...document.querySelectorAll('[aria-label="Listado de ventas"] table tbody tr')] }
 function errores() { return [...document.querySelectorAll('.field-errors')].map((item) => item.textContent).join(' ') }
 function consultas(negocio) {
   return peticiones.filter((item) => item.method === 'GET' &&
@@ -264,9 +264,11 @@ try {
     await submit(idForm)
     assert.match(document.querySelector('output').textContent, /#4/)
     assert.equal(consultas(2).length, 0)
-    assert.equal(peticiones.some((item) => /\/ventas\/\d+\/$/.test(item.path)), false)
+    // Con F8 integrado, el ID conocido abre el panel y consulta solo el detalle:
+    // F7 sigue sin lanzar el GET de listado prohibido.
+    assert.ok(peticiones.some((item) => new URL(item.path, 'http://mock.local').pathname === '/negocios/2/ventas/4/'))
   }
-  console.log('OK F7 sin listado: formulario por ID, ID seguro/errores claros y cero GET de listado o detalle.')
+  console.log('OK F7 sin listado: formulario por ID, ID seguro/errores claros, cero GET de listado y detalle F8 por ID.')
 
   // 6. Sin permiso, tenant ajeno, inactivos y cambio de contexto con respuesta tardía.
   await preparar({ username: 'compartido', permisos: null, negocio: 2 })
