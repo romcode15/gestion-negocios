@@ -14,6 +14,9 @@ interface Props {
   onQuitar: CarritoVentaProps['onQuitar']
 }
 
+// Los datos cortos (unidad, precios, botón) no se parten en dos líneas; la tabla se desplaza en su contenedor.
+const SIN_CORTE = { whiteSpace: 'nowrap' } as const
+
 // La validación real es la de decimales.ts; aquí solo se redacta el motivo para la persona.
 function interpretarCantidad(texto: string, unidad: LineaVentaDraft['producto']['unidad']): { valor: string } | { error: string } {
   const limpio = texto.trim()
@@ -75,22 +78,23 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
 
   return (
     <tr>
-      <td><strong>{producto.nombre}</strong> <span>({producto.sku})</span></td>
-      <td>{producto.unidad}</td>
-      <td>{linea.precio_unitario_esperado}</td>
-      <td>
+      <td style={{ minWidth: '10rem' }}><strong>{producto.nombre}</strong> <span>({producto.sku})</span></td>
+      <td style={SIN_CORTE}>{producto.unidad}</td>
+      <td style={SIN_CORTE}>{linea.precio_unitario_esperado}</td>
+      <td style={{ minWidth: '9rem' }}>
         <input
           type="text" name={'cantidad-' + producto.id} value={texto} disabled={busy}
           inputMode={producto.unidad === 'unidad' ? 'numeric' : 'decimal'} autoComplete="off"
           aria-label={'Cantidad de ' + producto.nombre}
           aria-invalid={aviso ? true : undefined} aria-describedby={aviso ? avisoId : undefined}
+          style={{ minWidth: '6rem' }}
           onChange={(evento) => setTexto(evento.target.value)} onBlur={aplicar} onKeyDown={teclado}
         />
         {aviso && <div role="alert" id={avisoId}>{aviso}</div>}
         {superaDisponible(linea) && <div role="note">Supera la disponibilidad mostrada ({producto.disponible}); es orientativa y el servidor decide al confirmar.</div>}
       </td>
-      <td>{subtotal ?? '—'}</td>
-      <td>
+      <td style={SIN_CORTE}>{subtotal ?? '—'}</td>
+      <td style={SIN_CORTE}>
         <Button type="button" disabled={busy} aria-label={'Quitar ' + producto.nombre + ' del carrito'}
           onClick={() => onQuitar(producto.id)}>Quitar</Button>
       </td>
