@@ -17,7 +17,7 @@ export function ProductoVentaOpcion({ producto, enCarrito, busy, onAgregar }: Pr
         Precio: {producto.precio_venta} · Unidad: {producto.unidad} ·{' '}
         {sinStock ? <strong>Sin existencias (0)</strong> : <>Disponible: {producto.disponible} {producto.unidad}</>}
       </div>
-      {enCarrito && <div role="note">Ya está en el carrito: añadir suma una unidad.</div>}
+      {enCarrito && <div role="note">Ya está en el carrito: añadir suma 1 a su cantidad.</div>}
       <Button type="button" disabled={busy} onClick={() => onAgregar(producto)}
         aria-label={`Añadir ${producto.nombre} al carrito`}>
         Añadir
