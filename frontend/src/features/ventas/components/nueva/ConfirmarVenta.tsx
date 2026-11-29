@@ -1,7 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { ApiException, isAbortError } from '../../../../api/errors'
+import { useSesion } from '../../../../app/providers/SessionContext'
+import { ApiFeedback } from '../../../../components/feedback/ApiFeedback'
+import { Button } from '../../../../components/ui/Button'
+import { subtotalVenta, totalVenta } from '../../../../lib/decimales'
+import { obtenerProductoVenta, registrarVenta } from '../../api'
+import { crearOperacionVenta, solicitudDesdeDraft } from '../../draft'
+import type { ProductoVentaDraft, VentaDraft } from '../../draft'
+import type { VentaDetalle } from '../../types'
 import type { ConfirmarVentaProps } from '../shared/contracts'
-import { PiezaVentaPendiente } from '../shared/PiezaVentaPendiente'
+import { erroresLineaVenta } from '../shared/erroresLinea'
+import { ResultadoVenta } from './ResultadoVenta'
 
-// Diana/F6 (#93) implementa confirmación, pending, snapshot y envío único.
-export function ConfirmarVenta(_props: ConfirmarVentaProps) {
-  return <PiezaVentaPendiente titulo="Confirmación de venta" issue={93} />
+function aApiException(error: unknown): ApiException {
+  if (error instanceof ApiException) return error
+  return new ApiException('unexpected_error', 'Ocurrió un error inesperado. Inténtalo de nuevo.', {}, 0)
+}
+// Precio cambiado: el servidor responde 409 (ajustar aquí si el código difiere).
+function esConflicto(error: ApiException): boolean {
+  return error.status === 409 || error.code === 'conflict'
+}
+// Resultado incierto: el reintento manual reutiliza la misma clave.
+function esIncierto(error: ApiException): boolean {
+  return error.code === 'network_error' || error.code === 'csrf_failed' || error.status === 0 || error.status >= 500
+}
+function calcularTotal(lineas: VentaDraft['lineas']): string | null {
+  try {
+    return totalVenta(lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.producto.unidad)))
+  } catch (error) {
+    if (error instanceof ApiException) return null
+    throw error
+  }
+}
+
+export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarEnvio, onTerminarEnvio, onRevisarProducto }: ConfirmarVentaProps) {
+  const { negocioId } = useSesion()
+  // Una operación por pantalla: conserva la clave mientras el contenido no cambie.
+  const [operacion] = useState(crearOperacionVenta)
+  const [error, setError] = useState<ApiException | null>(null)
+  const [enviado, setEnviado] = useState<VentaDraft | null>(null)
+  const [venta, setVenta] = useState<VentaDetalle | null>(null)
+  const [conflicto, setConflicto] = useState(false)
+  const [revisado, setRevisado] = useState(false)
+  const [cambios, setCambios] = useState<ProductoVentaDraft[]>([])
+  const [revisando, setRevisando] = useState(false)
+  const controlador = useRef<AbortController | null>(null)
+  useEffect(() => () => controlador.current?.abort(), [])
+
+  function terminar(exito: boolean) {
+    try { onTerminarEnvio(exito) } catch (cause) { if (!isAbortError(cause)) throw cause }
+  }
+
+  async function enviar() {
+    if (negocioId === null) return
+    let snapshot: VentaDraft
+    try {
+      snapshot = onIniciarEnvio() // bloqueo síncrono contra doble envío
+    } catch (cause) {
+      if (!isAbortError(cause)) setError(aApiException(cause))
+      return
+    }
+    const control = new AbortController()
+    controlador.current = control
+    setError(null)
+    setEnviado(snapshot)
+    try {
+      const payload = operacion.preparar(solicitudDesdeDraft(snapshot))
+      const respuesta = await registrarVenta(negocioId, payload, { signal: control.signal })
+      if (control.signal.aborted) return
+      setVenta(respuesta)
+      setConflicto(false)
+      terminar(true) // limpia el carrito una sola vez
+    } catch (cause) {
+      if (isAbortError(cause) || control.signal.aborted) return
+      const fallo = aApiException(cause)
+      if (esConflicto(fallo)) {
+        operacion.nueva() // el siguiente envío llevará clave nueva
+        setConflicto(true); setRevisado(false); setCambios([])
+      }
+      setError(fallo)
+      terminar(false) // el carrito se conserva
+    }
+  }
+
+  async function revisarPrecios() {
+    if (negocioId === null || busy || revisando) return
+    const control = new AbortController()
+    controlador.current = control
+    setRevisando(true)
+    try {
+      const lineas = draft.lineas
+      const actuales = await Promise.all(lineas.map((linea) => obtenerProductoVenta(negocioId, linea.producto.id, { signal: control.signal })))
+      if (control.signal.aborted) return
+      setCambios(actuales.filter((actual, i) => actual.precio_venta !== lineas[i].precio_unitario_esperado))
+      setRevisado(true)
+      setError(null)
+    } catch (cause) {
+      if (isAbortError(cause) || control.signal.aborted) return
+      setError(aApiException(cause))
+    } finally {
+      if (!control.signal.aborted) setRevisando(false)
+    }
+  }
+
+  // Nunca se acepta un precio nuevo solo: el usuario lo pide fila por fila.
+  function aceptarPrecio(producto: ProductoVentaDraft) {
+    try {
+      onRevisarProducto(producto)
+      setCambios((actuales) => actuales.filter((item) => item.id !== producto.id))
+    } catch (cause) {
+      if (!isAbortError(cause)) setError(aApiException(cause))
+    }
+  }
+
+  function observaciones(texto: string) {
+    try { onCambiarObservaciones(texto) } catch (cause) { if (!isAbortError(cause)) setError(aApiException(cause)) }
+  }
+
+  function nuevaVenta() {
+    operacion.nueva()
+    setVenta(null); setError(null); setEnviado(null); setConflicto(false); setRevisado(false); setCambios([])
+  }
+
+  if (negocioId === null) return null
+  if (venta) return <ResultadoVenta venta={venta} onNuevaVenta={nuevaVenta} />
+
+  const bloqueado = conflicto && !(revisado && cambios.length === 0)
+  const total = calcularTotal(draft.lineas)
+  const erroresFila = error && enviado
+    ? enviado.lineas.map((linea) => ({ linea, errores: erroresLineaVenta(error.errors, enviado, linea.producto.id) }))
+        .filter((item) => Object.keys(item.errores).length > 0)
+    : []
+
+  return (
+    <section aria-label="Confirmación de venta">
+      <h2>Confirmación de venta</h2>
+      <p>{draft.lineas.length} producto(s). Total estimado: <strong>{total ?? '—'}</strong>. El total final lo calcula el servidor.</p>
+      <p>
+        <label>Observaciones (opcional){' '}
+          <textarea value={draft.observaciones} maxLength={500} rows={2} disabled={busy}
+            onChange={(event) => observaciones(event.target.value)} />
+        </label>
+      </p>
+      {error && <ApiFeedback error={error} />}
+      {erroresFila.length > 0 && (
+        <ul aria-label="Errores por producto">
+          {erroresFila.map(({ linea, errores }) => (
+            <li key={linea.producto.id}>{linea.producto.nombre}: {Object.values(errores).flat().join(' ')}</li>
+          ))}
+        </ul>
+      )}
+      {error && !conflicto && esIncierto(error) && (
+        <p role="note">Si no sabes si la venta se registró, reintenta: se usa la misma clave y no se duplica.</p>
+      )}
+      {conflicto && (
+        <div role="group" aria-label="Precio cambiado">
+          <p>El precio de algún producto cambió. Revisa los precios antes de volver a enviar.</p>
+          {!revisado && <Button type="button" disabled={busy} pending={revisando} pendingLabel="Revisando…" onClick={() => { void revisarPrecios() }}>Revisar precios</Button>}
+          {revisado && cambios.length === 0 && <p role="status">Precios revisados. Ya puedes enviar de nuevo.</p>}
+          {cambios.length > 0 && (
+            <ul>
+              {cambios.map((actual) => {
+                const anterior = draft.lineas.find((linea) => linea.producto.id === actual.id)?.precio_unitario_esperado
+                return (
+                  <li key={actual.id}>
+                    {actual.nombre}: {anterior} → {actual.precio_venta}{' '}
+                    <Button type="button" disabled={busy} onClick={() => aceptarPrecio(actual)}>Aceptar precio nuevo</Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+      <p>
+        <Button type="button" disabled={draft.lineas.length === 0 || bloqueado} pending={busy} pendingLabel="Enviando…"
+          onClick={() => { void enviar() }}>
+          {error && !conflicto ? 'Reintentar envío' : 'Confirmar venta'}
+        </Button>
+      </p>
+    </section>
+  )
 }
