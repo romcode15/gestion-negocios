@@ -37,7 +37,7 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
             <p>{lineas.length} de {MAX_LINEAS_VENTA} productos distintos.</p>
             {lineas.length >= MAX_LINEAS_VENTA && <p role="note">Llegaste al máximo de {MAX_LINEAS_VENTA} productos distintos.</p>}
             <div role="region" aria-label="Líneas del carrito" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table>
+              <table style={{ minWidth: '40rem' }}>
                 <thead>
                   <tr>
                     <th scope="col">Producto</th><th scope="col">Unidad</th><th scope="col">Precio</th>
