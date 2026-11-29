@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase
-from django.urls import Resolver404, resolve
+from django.urls import resolve
 from rest_framework.exceptions import PermissionDenied, ValidationError as ApiValidationError
 
 from api.common.access import resolver_contexto_negocio
@@ -227,7 +227,9 @@ class BaseVentasTests(TestCase):
         for clase in (VentaDetalleSerializer, DetalleVentaSerializer):
             self.assertTrue(all(campo.read_only for campo in clase().fields.values()))
 
-    def test_base_no_publica_endpoints_de_ventas_antes_de_implementarlos(self):
-        for relativa in ["ventas/1/"]:
-            with self.subTest(ruta=relativa), self.assertRaises(Resolver404):
+    def test_rutas_de_ventas_publicadas(self):
+        # B4-B8 implementados: todas las rutas del contrato resuelven a una vista.
+        for relativa in ["ventas/", "ventas/1/", "ventas/productos/opciones/", "ventas/productos/1/",
+                         "ventas/1/anulacion/", "ventas/1/movimientos/"]:
+            with self.subTest(ruta=relativa):
                 resolve("/api/v1/negocios/1/" + relativa)
