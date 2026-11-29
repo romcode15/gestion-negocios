@@ -308,9 +308,7 @@ class AccesoRegistroTests(BaseRegistro):
                                   405, "method_not_allowed")
 
     def test_registrar_venta_no_habilita_el_listado(self):
-        response = self.client.get(ventas_url(self.negocio.pk))
-        self.assertIn(response.status_code, {403, 405})
-        self.assertIn(response.data["code"], {"permission_denied", "method_not_allowed"})
+        self.assert_error(self.client.get(ventas_url(self.negocio.pk)), 403, "permission_denied")
 
 
 @override_settings(DEBUG=True)

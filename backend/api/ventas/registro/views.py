@@ -14,8 +14,7 @@ from .serializers import RegistrarVentaSerializer
 class VentasView(ListadoVentasMixin, generics.GenericAPIView):
     """Colección `ventas/`: POST (B5) y GET de listado (B6, en ListadoVentasMixin).
 
-    Mientras B6 no implemente get(), un GET responde 405 con el envoltorio común.
-    PUT/PATCH/DELETE no existen en esta fase.
+    PUT/PATCH/DELETE no existen en esta fase y responden 405 con el envoltorio común.
     """
 
     permission_classes = [TienePermisoNegocio]
