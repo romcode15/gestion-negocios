@@ -215,10 +215,12 @@ try {
       const texto = document.querySelector('#root').textContent
       // F7 sustituye el placeholder del listado por filtros y consulta real;
       // F8/F9 siguen pendientes y no abren diálogos por sí solos.
-      assert.match(texto, /Pendiente de implementación/)
+      if (id !== 'nueva-venta') assert.match(texto, /Pendiente de implementación/)
       assert.equal(document.querySelector('[role="dialog"]'), null)
       if (id === 'nueva-venta') {
-        assert.equal(document.querySelectorAll('form').length, 0)
+        // El selector de productos aporta su propio formulario de busqueda; no debe haber otros.
+
+        assert.equal([...document.querySelectorAll('form')].filter((f) => f.getAttribute('aria-label') !== 'Buscar productos').length, 0)
         assert.equal(document.querySelector('table'), null)
       } else if (code === 'listar_ventas') {
         assert.ok(document.querySelector('form[aria-label="Filtrar ventas"]'))
