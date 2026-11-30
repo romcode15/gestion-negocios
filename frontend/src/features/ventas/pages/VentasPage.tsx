@@ -4,12 +4,13 @@ import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import { PageHeading } from '../../../components/ui/PageHeading'
 import { Button } from '../../../components/ui/Button'
 import { TextField } from '../../../components/ui/TextField'
+import { DetalleVentaPanel } from '../components/consulta/DetalleVentaPanel'
 import { ListaVentas } from '../components/consulta/ListaVentas'
 import { PiezaVentaPendiente } from '../components/shared/PiezaVentaPendiente'
-import type { VentaResumen } from '../types'
+import type { VentaDetalle, VentaResumen } from '../types'
 
 // Kelvin es dueño de esta página desde F7. Contratos: shared/contracts.ts.
-// El detalle será panel y AnularVentaModal el único diálogo, no anidado.
+// El detalle es panel (F8) y AnularVentaModal será el único diálogo (F9).
 export function VentasPage() {
   const { negocioId, sesion, revision } = useSesion()
   const puedeListar = usePermiso('listar_ventas')
@@ -19,6 +20,8 @@ export function VentasPage() {
 
   const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null)
   const [seleccionado, setSeleccionado] = useState<VentaResumen | null>(null)
+  const [detalle, setDetalle] = useState<VentaDetalle | null>(null)
+  const [solicitudAnulacion, setSolicitudAnulacion] = useState<VentaDetalle | null>(null)
   const [idTexto, setIdTexto] = useState('')
   const [erroresId, setErroresId] = useState<string[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
@@ -30,6 +33,8 @@ export function VentasPage() {
     contextoAnterior.current = contexto
     setSeleccionadoId(null)
     setSeleccionado(null)
+    setDetalle(null)
+    setSolicitudAnulacion(null)
     setIdTexto('')
     setErroresId([])
     setRefreshKey(0)
@@ -44,18 +49,31 @@ export function VentasPage() {
     }
     setErroresId([])
     setSeleccionado(null)
+    setDetalle(null)
+    setSolicitudAnulacion(null)
     setSeleccionadoId(Number(valor))
   }
 
   function alSeleccionar(venta: VentaResumen) {
     setErroresId([])
     setIdTexto('')
+    setDetalle(null)
+    setSolicitudAnulacion(null)
     setSeleccionadoId(venta.id)
     setSeleccionado(venta)
   }
 
+  function cerrarDetalle() {
+    setSeleccionadoId(null)
+    setSeleccionado(null)
+    setDetalle(null)
+    setSolicitudAnulacion(null)
+    setIdTexto('')
+    setErroresId([])
+  }
+
   return <section>
-    <PageHeading title="Ventas" description="Consulta y anulación de ventas del negocio activo." />
+    <PageHeading title="Ventas" description="Consulta, detalle y anulación de ventas del negocio activo." />
     {!puedeListar && <p role="note">{puedeAbrirPorId
       ? 'No tienes permiso para listar ventas. Puedes abrir una venta por su ID conocido.'
       : 'No tienes permiso para listar ventas.'}</p>}
@@ -72,15 +90,25 @@ export function VentasPage() {
       <div className="filtros-acciones"><Button type="submit">Abrir detalle</Button></div>
     </form>}
     {seleccionadoId !== null && <output aria-live="polite">
-      {seleccionado
-        ? 'Venta #' + seleccionado.id + ' seleccionada para ver el detalle.'
-        : 'Venta #' + seleccionadoId + ' solicitada para ver el detalle.'}
+      {detalle
+        ? 'Venta #' + detalle.id + ' cargada (' + detalle.estado + ') para ver el detalle.'
+        : seleccionado
+          ? 'Venta #' + seleccionado.id + ' seleccionada para ver el detalle.'
+          : 'Venta #' + seleccionadoId + ' solicitada para ver el detalle.'}
     </output>}
-    {/* Punto de montaje F8: DetalleVentaPanel con ventaId={seleccionadoId},
-        refreshKey={refreshKey}, onCargada y onSolicitarAnulacion. F9 monta
-        AnularVentaModal con onAnulada={() => setRefreshKey((valor) => valor + 1)}
-        para refrescar el listado sin borrar los filtros ya aplicados. */}
-    <PiezaVentaPendiente titulo="Detalle y trazabilidad de venta" issue={95} />
+    {seleccionadoId !== null && <DetalleVentaPanel
+      key={seleccionadoId}
+      ventaId={seleccionadoId}
+      refreshKey={refreshKey}
+      onCargada={setDetalle}
+      onSolicitarAnulacion={setSolicitudAnulacion}
+      onCerrar={cerrarDetalle}
+    />}
+    {solicitudAnulacion && <p role="note">
+      Anulación solicitada para la venta #{solicitudAnulacion.id}; F9 abrirá el único formulario.
+    </p>}
+    {/* F9: AnularVentaModal con onAnulada={() => setRefreshKey((valor) => valor + 1)}
+        refresca detalle, vínculos y listado sin borrar los filtros aplicados. */}
     <PiezaVentaPendiente titulo="Anulación total" issue={96} />
   </section>
 }
