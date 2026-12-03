@@ -1,6 +1,7 @@
 """Anula una venta confirmada y repone sus existencias de forma atomica."""
 from uuid import uuid4
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -100,7 +101,9 @@ def anular_venta(contexto, venta_id, *, clave_operacion, motivo):
             venta.estado = Venta.Estado.ANULADA
             venta.save(update_fields=["estado"])
             return venta
-    except IntegrityError as error:
+    except (IntegrityError, DjangoValidationError) as error:
+        # full_clean también puede detectar la clave después de que otro
+        # intento confirme. El savepoint ya revirtió nuestras escrituras.
         if es_colision_clave(error, AnulacionVenta, "anulacion_clave_unica_por_negocio"):
             contexto = revalidar_contexto_ventas(contexto, "anular_venta")
             repetida = _comprobar_repeticion(

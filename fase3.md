@@ -1,6 +1,6 @@
 # Fase 3 · Ventas e integración con inventario
 
-Fuente acordada: [issue #80](https://github.com/romcode15/gestion-negocios/issues/80). B1 prepara modelos, permisos, serializers de salida, fixtures y composición vacía. B2 implementa el servicio interno de confirmación; la anulación corresponde a B7. **Las siete operaciones HTTP de ventas de esta guía siguen por implementar en B4–B8**; no se publican aún ni aparecen como endpoints disponibles en Swagger.
+Fuente acordada: [issue #80](https://github.com/romcode15/gestion-negocios/issues/80). B1–B9 aportan modelos, permisos, servicios transaccionales, las **siete operaciones HTTP de ventas** y pruebas de concurrencia. Las rutas implementadas están disponibles en Swagger. B3 (#88) verifica la integración backend con PostgreSQL real; F3 (#97) conserva el cierre HTTP y visual del frontend. El cierre de backend no significa que toda la fase esté terminada.
 
 Este contrato común permite comenzar frontend sin esperar la implementación backend. Leer también las guías de [backend](backend/fase3.md) y [frontend](frontend/fase3.md) y el issue asignado. Una modificación posterior se coordina con Romel y Henry y actualiza contrato, tipos, simulación, OpenAPI y pruebas.
 

@@ -1,4 +1,4 @@
-"""Salidas compartidas del contrato. B1 no publica todavía endpoints de ventas."""
+"""Salidas compartidas de las siete operaciones del contrato de ventas."""
 from rest_framework import serializers
 
 from api.common.serializers import UsuarioSerializer

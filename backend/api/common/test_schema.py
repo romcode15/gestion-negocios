@@ -145,31 +145,6 @@ class DocumentacionTests(SimpleTestCase):
                     else:
                         self.assertNotIn("requestBody", operation)
 
-        anulacion = paths[prefix + "ventas/{venta_id}/anulacion/"]["post"]
-        self.assertIn({"cookieAuth": []}, anulacion["security"])
-        self.assertEqual(
-            resolver(anulacion["responses"]["200"]["content"]["application/json"]["schema"]),
-            components["VentaDetalle"],
-        )
-        body = resolver(anulacion["requestBody"]["content"]["application/json"]["schema"])
-        self.assertEqual(set(body["properties"]), {"clave_operacion", "motivo"})
-        self.assertEqual(set(body["required"]), {"clave_operacion", "motivo"})
-        self.assertEqual(
-            set(resolver(anulacion["responses"]["409"]["content"]["application/json"]["schema"])["properties"]),
-            {"code", "detail", "errors"},
-        )
-
-        trazabilidad = paths[prefix + "ventas/{venta_id}/movimientos/"]["get"]
-        self.assertIn({"cookieAuth": []}, trazabilidad["security"])
-        self.assertEqual(
-            resolver(trazabilidad["responses"]["200"]["content"]["application/json"]["schema"]),
-            components["PaginatedMovimientoVentaList"],
-        )
-        self.assertEqual(
-            {parameter["name"] for parameter in trazabilidad["parameters"]},
-            {"negocio_id", "venta_id", "page"},
-        )
-
         for component, campos in {
             "CategoriaOpcion": {"id", "negocio_id", "nombre"},
             "ProductoOpcion": {"id", "negocio_id", "sku", "nombre", "unidad"},
@@ -181,6 +156,86 @@ class DocumentacionTests(SimpleTestCase):
             conflict = schema["paths"][prefix + ruta]["post"]["responses"]["409"]
             self.assertEqual(set(resolver(conflict["content"]["application/json"]["schema"])["properties"]),
                              {"code", "detail", "errors"})
+
+    def test_contrato_fase3_siete_operaciones_entradas_separadas_y_decimales(self):
+        schema = APIClient().get("/api/schema/?format=json").data
+        components = schema["components"]["schemas"]
+        prefix = "/api/v1/negocios/{negocio_id}/ventas/"
+
+        def resolver(value):
+            while "$ref" in value:
+                value = components[value["$ref"].split("/")[-1]]
+            return value
+
+        casos = {
+            "productos/opciones/": {"get": ("VentaProductoOpcion", True, {"search", "page"}, None)},
+            "productos/{producto_id}/": {"get": ("VentaProductoOpcion", False, set(), None)},
+            "": {
+                "get": ("VentaResumen", True, {"search", "estado", "desde", "hasta", "page"}, None),
+                "post": ("VentaDetalle", False, set(), {"clave_operacion", "observaciones", "detalles"}),
+            },
+            "{venta_id}/": {"get": ("VentaDetalle", False, set(), None)},
+            "{venta_id}/anulacion/": {"post": ("VentaDetalle", False, set(), {"clave_operacion", "motivo"})},
+            "{venta_id}/movimientos/": {"get": ("MovimientoVenta", True, {"page"}, None)},
+        }
+        for ruta, metodos in casos.items():
+            path = schema["paths"][prefix + ruta]
+            self.assertEqual(set(path), set(metodos), ruta)
+            for metodo, (salida, paginada, filtros, entrada) in metodos.items():
+                with self.subTest(ruta=ruta, metodo=metodo):
+                    op = path[metodo]
+                    self.assertIn({"cookieAuth": []}, op["security"])
+                    params = {p["name"] for p in op.get("parameters", []) if p["in"] == "query"}
+                    self.assertEqual(params, filtros)
+                    status = "201" if metodo == "post" and not ruta else "200"
+                    response = resolver(op["responses"][status]["content"]["application/json"]["schema"])
+                    if paginada:
+                        self.assertEqual(set(response["properties"]), {"count", "next", "previous", "results"})
+                        response = resolver(response["properties"]["results"]["items"])
+                    self.assertEqual(response, components[salida])
+                    errores = {"400", "403"}
+                    if metodo == "get" or ruta:
+                        errores.add("404")
+                    if metodo == "post":
+                        errores.add("409")
+                    for codigo in errores:
+                        error = resolver(op["responses"][codigo]["content"]["application/json"]["schema"])
+                        self.assertEqual(error, components["Error"])
+                        self.assertEqual(set(error["properties"]), {"code", "detail", "errors"})
+                        mensajes = resolver(error["properties"]["errors"]["additionalProperties"])
+                        self.assertEqual((mensajes["type"], resolver(mensajes["items"])["type"]), ("array", "string"))
+                    if entrada is None:
+                        self.assertNotIn("requestBody", op)
+                    else:
+                        body = resolver(op["requestBody"]["content"]["application/json"]["schema"])
+                        self.assertEqual(set(body["properties"]), entrada)
+                        self.assertEqual(set(body["required"]), entrada - {"observaciones"})
+                        self.assertEqual(body["properties"]["clave_operacion"]["format"], "uuid")
+                        if not ruta:
+                            linea = resolver(body["properties"]["detalles"]["items"])
+                            self.assertEqual(set(linea["properties"]), {"producto_id", "cantidad", "precio_unitario_esperado"})
+                            self.assertEqual(set(linea["required"]), set(linea["properties"]))
+                            self.assertEqual(linea["properties"]["producto_id"]["type"], "integer")
+                            for campo in ("cantidad", "precio_unitario_esperado"):
+                                self.assertEqual(linea["properties"][campo]["type"], "string")
+
+        for nombre, campos, decimales in [
+            ("VentaProductoOpcion", {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible"},
+             {"precio_venta", "disponible"}),
+            ("VentaResumen", {"id", "negocio_id", "estado", "total", "vendedor", "creado_en"}, {"total"}),
+            ("VentaDetalle", {"id", "negocio_id", "estado", "total", "vendedor", "creado_en", "clave_operacion",
+                              "observaciones", "detalles", "anulacion"}, {"total"}),
+            ("DetalleVenta", {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal"},
+             {"cantidad", "precio_unitario", "subtotal"}),
+            ("AnulacionVenta", {"id", "usuario", "motivo", "clave_operacion", "creado_en"}, set()),
+            ("MovimientoVenta", {"detalle_id", "operacion", "movimiento"}, set()),
+        ]:
+            with self.subTest(componente=nombre):
+                propiedades = components[nombre]["properties"]
+                self.assertEqual(set(propiedades), campos)
+                for campo in decimales:
+                    self.assertEqual(propiedades[campo]["type"], "string")
+                self.assertNotIn("huella_solicitud", propiedades)
 
 
 @override_settings(DEBUG=True)

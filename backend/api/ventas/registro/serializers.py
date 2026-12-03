@@ -6,14 +6,12 @@ toda la persistencia pertenecen al servicio B2, que devuelve errores planos con 
 índice original (`detalles.0.cantidad`). Así no se duplica la lógica ni se pierde el
 tipo JSON por una coerción previa a Decimal.
 """
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from api.catalogo.categorias.serializers import EntradaEstrictaSerializer, TextoField
+from api.ventas.fields import ClaveOperacionField
 from api.ventas.serializers import VentaDetalleSerializer
-from ventas.services.common import normalizar_uuid
 from ventas.services.confirmacion import confirmar_venta
 
 
@@ -25,20 +23,6 @@ class LineaVentaDocSerializer(serializers.Serializer):
     precio_unitario_esperado = serializers.CharField(
         help_text="Cadena decimal leída de las opciones de venta, hasta 2 decimales. Solo detecta cambios de precio.",
     )
-
-
-@extend_schema_field(OpenApiTypes.UUID)
-class ClaveOperacionField(serializers.Field):
-    """UUID canónico en texto; reutiliza la normalización del servicio."""
-
-    def to_internal_value(self, data):
-        try:
-            return normalizar_uuid(data)
-        except ApiValidationError as error:
-            raise serializers.ValidationError("Envía un UUID válido.") from error
-
-    def to_representation(self, value):
-        return str(value)
 
 
 @extend_schema_field(LineaVentaDocSerializer(many=True))

@@ -26,19 +26,21 @@ La base de fase 3 agrega `ventas.0001_initial` y
 detalle, anulación y vínculos y prepara `registrar_venta`, `listar_ventas` y
 `anular_venta`: 19 permisos de negocio en los administradores predefinidos,
 existentes y nuevos. Conserva roles personalizados y permisos de plataforma.
-El catálogo mock de frontend se ampliará en F2 (#90); no asumir IDs fijos.
-Estos permisos y modelos base todavía no publican endpoints de ventas.
+No asumir IDs fijos del catálogo de permisos ni usar las cuentas mock en Django.
+Las siete operaciones de ventas están implementadas y aparecen en Swagger.
 
 El servicio de confirmación B2 (#81) ya está implementado para su consumo por
-los módulos HTTP. La [guía backend](fase3.md) documenta su firma, validación,
-idempotencia y helpers para B7. Para verificar únicamente el servicio en
+los módulos HTTP, junto con `ventas.services.anulacion.anular_venta` de B7.
+La [guía backend](fase3.md) documenta firmas, validación e idempotencia.
+Para verificar únicamente el servicio de confirmación en
 PostgreSQL temporal:
 
 ```powershell
 .\.venv\Scripts\python.exe tools/verificar_postgres.py ventas.tests.test_confirmacion
 ```
 
-La publicación de POST ventas/ corresponde a B5.
+POST `ventas/` responde 201 al confirmar o repetir una venta autorizada.
+POST `ventas/{venta_id}/anulacion/` responde 200 al anular o repetir su anulación.
 
 ## Preparar la cuenta inicial
 
@@ -88,6 +90,7 @@ Las operaciones de Swagger son reales: crean o modifican datos en la base config
 | 403 permission_denied | Rol global o membresía y permiso de esa operación. |
 | 403 csrf_failed | Ejecutar csrf y volver a enviar manualmente. Mantener el mismo hostname. |
 | 404 not_found | ID/página/ruta dentro del contexto autorizado. |
+| 409 conflict | Clave reutilizada para otra solicitud, precio cambiado, venta ya anulada o versión de ajuste desactualizada. Revisar antes de realizar una nueva operación. |
 
 No confundir un 204 correcto con un error por no mostrar JSON. Si se recibe 201, el alta se guardó. Si falla la carga de Swagger después de actualizar el código, revisar que se ejecutó pip install -r requirements.txt y reiniciar Django.
 
@@ -115,7 +118,7 @@ La API de existencias de fase 2 ya está disponible: lista con `consultar_existe
 
 - [Fase 1](Fase1.md): contrato y criterios de cierre.
 - [Fase 2](fase2.md): guía de catálogo/inventario y reparto de backend; leer también el [contrato común](../fase2.md).
-- [Fase 3](fase3.md): base de ventas, primitivas internas, serializers, fixtures y límites de B1; [contrato común](../fase3.md).
+- [Fase 3](fase3.md): ventas, servicios, primitivas, fixtures y cierre backend B3; [contrato común](../fase3.md).
 - [Estructura](ESTRUCTURA.md): carpetas y responsabilidades.
 - [Modelos](MODELOS.md): integridad y preparación inicial.
 - [API y seguridad](API.md): sesiones, permisos, transacciones e imports compartidos.
@@ -145,3 +148,55 @@ Para ejecutar también los formularios React con HTTP real, instalar primero las
 La opción ejecuta las pruebas del backend y luego levanta Django y Vite en puertos temporales. Verifica los formularios con DOM automatizado contra PostgreSQL: cuentas, dos negocios, roles, altas de membresía, cambio de rol, último administrador, aislamiento, recarga y cierre de sesión. También verifica categorías, productos, existencias, entradas/salidas, ajustes, conflictos de versión e historial de fase 2. Usa cuentas y contraseña temporales; no modifica la base del `.env` ni abre un navegador. La revisión visual manual se realiza desde React en modo HTTP según el [README frontend](../frontend/README.md).
 
 El cierre backend #48 no espera el cierre frontend #57. La evidencia de API, esquema y concurrencia permite continuar F3; Henry conserva la revisión visual y los criterios de cierre de frontend. Registrar los resultados del comando integral en el PR y verificar ambos cierres antes de considerar terminada la fase completa.
+
+## Ventas: comprobación de fase 3
+
+Las rutas usan `/api/v1/negocios/{negocio_id}/ventas/`, sesión y CSRF. El
+[contrato común](../fase3.md) define campos, filtros y permisos. Para comprobar
+solo el cierre backend #88 y el esquema, desde `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py tests.integration.test_fase3 tests.integration.test_concurrencia_ventas api.common.test_schema
+```
+
+El comando crea PostgreSQL temporal, aplica las migraciones y ejecuta el flujo
+con cuentas ficticias, sin tocar la base del `.env`: login → opciones → venta
+de varios productos → listado/detalle → movimientos → anulación → stock
+devuelto. Comprueba permisos mínimos separados, aislamiento de dos negocios,
+CSRF, inactivos, snapshots y reintentos. Las carreras HTTP usan conexiones
+PostgreSQL distintas. Se concilian saldos, versiones y deltas persistidos y se
+demuestra rollback ante fallos, no solo respuestas correctas de la API.
+
+Antes de integrar ejecutar la suite completa y las regresiones React existentes
+con `tools/verificar_postgres.py --integracion-frontend`, además de OpenAPI y
+Swagger indicados arriba. Esa opción cubre los formularios HTTP de fases 1/2;
+los formularios de **ventas** y su revisión visual corresponden a #97 (Henry).
+No dar por terminado el frontend de fase 3 por aprobar el cierre backend.
+
+Para probar ventas manualmente con Swagger:
+
+1. Actualizar dependencias y ejecutar `migrate` según «Actualizar el entorno».
+   Preparar en desarrollo un negocio y productos ficticios. Crear saldo mediante
+   entradas de inventario con una cuenta autorizada; crear un producto no añade stock.
+2. Iniciar sesión. Con `registrar_venta`, consultar `ventas/productos/opciones/`
+   y `ventas/productos/{producto_id}/`; conservar ID y `precio_venta` de la respuesta.
+3. Ejecutar POST `ventas/`, reemplazando ID, UUID y precio por valores válidos:
+
+   ```json
+   {"clave_operacion":"b2467ef2-1b30-4a2d-bc3d-d8ffaf393e82","observaciones":"Prueba local","detalles":[{"producto_id":12,"cantidad":"1.000","precio_unitario_esperado":"2.50"}]}
+   ```
+
+4. Guardar el ID de venta de la respuesta 201. Repetir exactamente el envío:
+   devuelve la misma venta y no descuenta otra vez. Un precio diferente al actual
+   devuelve 409; no sustituirlo y confirmar automáticamente.
+5. Consultar `ventas/{venta_id}/` y `ventas/{venta_id}/movimientos/` con cualquiera
+   de los tres permisos de ventas. GET `ventas/` exige `listar_ventas`.
+6. Con `anular_venta`, enviar POST `ventas/{venta_id}/anulacion/` con un **nuevo**
+   UUID textual y `motivo`: devuelve 200, repone el stock y conserva el historial.
+   Repetir el mismo envío no vuelve a reponer. Otra clave para esa venta ya
+   anulada devuelve 409.
+
+No conceder `registrar_salida`, `registrar_entrada`, `listar_productos` ni
+`consultar_existencias` solo para registrar/anular ventas. Los actores y precios
+persistidos los decide Django; no enviar total, estado, negocio ni usuario en el
+cuerpo. Un carrito o una opción consultada no reserva stock.
