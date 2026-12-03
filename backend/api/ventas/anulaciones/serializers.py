@@ -1,12 +1,11 @@
-from rest_framework import serializers
-
 from api.catalogo.categorias.serializers import EntradaEstrictaSerializer, TextoField
+from api.ventas.fields import ClaveOperacionField
 from api.ventas.serializers import VentaDetalleSerializer
 from ventas.services import anular_venta
 
 
 class AnularVentaSerializer(EntradaEstrictaSerializer):
-    clave_operacion = serializers.UUIDField()
+    clave_operacion = ClaveOperacionField()
     motivo = TextoField(max_length=255)
 
     def create(self, validated_data):

@@ -1,19 +1,20 @@
-# Fase 3 · Backend — Base y desarrollo de ventas
+# Fase 3 · Backend — Ventas e integración
 
 Leer el [contrato común](../fase3.md), el issue y [guiagithub.md](../guiagithub.md).
 El contrato fija campos, rutas, permisos, filtros, escalas, errores, redondeo y
 operaciones de inventario. Esta guía fija dónde implementar y qué reutilizar.
 
-## 1. Estado y alcance de B1/B2 (#80/#81)
+## 1. Estado y alcance
 
-La app `ventas` está registrada y cuenta con modelos/migración, permisos,
-serializers de salida, fixtures y composición de URLs vacía. B2 implementa
-`ventas.services.confirmacion.confirmar_venta`. **No hay todavía endpoints de
-ventas ni servicio de anulación de producción.**
-Swagger conserva exclusivamente las rutas implementadas de fases 1 y 2.
+La app `ventas` cuenta con modelos/migración, permisos, serializers, fixtures y
+servicios de confirmación y anulación. Las siete operaciones del contrato están
+implementadas en `api/ventas/` y documentadas en Swagger junto con fases 1/2.
+B3 (#88) agrega el recorrido integrado con sesiones/CSRF, conciliación de stock,
+snapshots y carreras HTTP reales. La integración frontend y revisión visual
+siguen en F3 (#97), que comienza después de integrar y verificar B3 en `dev`.
 
-B4–B9 implementan los módulos pendientes. No construir ventas llamando por
-HTTP a movimientos manuales, ni conceder `registrar_salida` o `registrar_entrada`
+No construir ventas llamando por HTTP a movimientos manuales, ni conceder
+`registrar_salida` o `registrar_entrada`
 a quien únicamente puede registrar o anular ventas.
 
 ## 2. Estructura y propiedad
@@ -27,20 +28,21 @@ backend/
 │   ├── services/
 │   │   ├── common.py                  # Huellas canónicas de registro/anulación
 │   │   ├── confirmacion.py            # B2, Romel: implementado
-│   │   └── anulacion.py               # B7, Diego: por implementar
+│   │   └── anulacion.py               # B7, Diego: implementado
 │   └── tests/                         # Modelos y pruebas de dominio
 ├── inventario/operaciones.py            # Primitivas internas compartidas, Romel
 ├── api/ventas/
 │   ├── urls.py                        # Composición; no duplicarla por módulo
 │   ├── serializers.py                 # Salidas comunes de B1
+│   ├── fields.py                      # UUID estricto compartido por registro/anulación
 │   ├── opciones/                      # B4, Sebastián
 │   ├── registro/                      # B5, Sebastián
-│   ├── consultas/                     # B6, Sebastián; mixins.py preparado
+│   ├── consultas/                     # B6, Sebastián; listado en mixins.py
 │   ├── anulaciones/                   # B7, Diego
 │   └── trazabilidad/                  # B8, Diego
 └── tests/
     ├── support/fase3.py                # Fixtures independientes de APIs
-    └── integration/                    # B9 carreras; B3 cierre global
+    └── integration/                    # test_concurrencia_ventas.py (B9), test_fase3.py (B3)
 ```
 
 `ventas` contiene el dominio; `api/ventas` no es una app adicional. Romel mantiene
@@ -204,8 +206,8 @@ Desde `ventas.services.common`:
 | `huella_anulacion(usuario_id, venta_id, motivo)` | Huella propia de anulación, independiente de registro. |
 | `huella_movimiento_venta(usuario_id, detalle_id, operacion)` | Huella interna para salida/reposición; operacion venta/anulacion. |
 
-B7 implementa su módulo `services/anulacion.py`, no modifica confirmacion.py.
-Sus nuevas claves y su restricción de unicidad se concilian contra
+B7 implementa su módulo `services/anulacion.py`, separado de confirmacion.py.
+Sus claves y su restricción de unicidad se concilian contra
 `AnulacionVenta`; nunca devolver una confirmación para resolver una anulación.
 
 Las pruebas del servicio están en `ventas/tests/test_confirmacion.py`, incluyendo
@@ -215,12 +217,13 @@ durante espera. No sustituyen las pruebas HTTP de B5/B9 ni el cierre B3.
 
 ## 6. URLs y serializers compartidos
 
-La composición monta todos los submódulos bajo el prefijo común de negocio.
-Sus `urlpatterns = []` no publican endpoints ni documentación ficticia.
+La composición monta opciones, registro, consultas, anulaciones y trazabilidad
+bajo `/api/v1/negocios/{negocio_id}/ventas/`. Las seis rutas contienen las siete
+operaciones del contrato (GET y POST comparten la colección).
 
 **GET y POST de `ventas/` comparten una sola vista de colección.** B5 publica la
 ruta relativa `""` desde `registro/urls.py` y compone
-`api.ventas.consultas.mixins.ListadoVentasMixin` con su vista de creación. Dejar
+`api.ventas.consultas.mixins.ListadoVentasMixin` con su vista de creación. Conserva
 `get/head/post/options` admitidos; B6 implementa `get()` en el mixin y publica
 únicamente `<int:venta_id>/` en consultas. No registrar dos `path("")` esperando
 que Django elija por método: la primera ruta absorbería ambas solicitudes.
@@ -231,13 +234,15 @@ Importar las salidas de `api.ventas.serializers`:
 `VentaProductoOpcionSerializer`, `VentaResumenSerializer`,
 `VentaDetalleSerializer`, `DetalleVentaSerializer`, `AnulacionVentaSerializer`
 y `MovimientoVentaSerializer`. Son de solo lectura, campos exactos y decimales
-string. El queryset de opciones aportará `disponible`; no modificar
-`ProductoOpcionSerializer` de fase 2. Los futuros módulos definen sus propios
-serializers de entrada estrictos y no exponen `huella_solicitud`.
+string. El queryset de opciones aporta `disponible`; no modificar
+`ProductoOpcionSerializer` de fase 2. Registro y anulación usan entradas
+separadas de la salida y el mismo `ClaveOperacionField` de `api.ventas.fields`:
+UUID textual canónico con guiones (mayúsculas admitidas), sin convertir números
+JSON en UUID. No exponer `huella_solicitud`.
 
 Cada módulo añade documentación de sus rutas realmente implementadas y coordina
 la actualización del comparador global OpenAPI. Conservar sus pruebas existentes;
-no eliminar el comparador porque todavía haya módulos pendientes.
+no eliminar el comparador al incorporar módulos nuevos.
 
 El paginador base de fase 1 fuerza `id` ascendente. Para B6 y B8 conservar el
 orden de sus selectores con una subclase que delegue en
@@ -322,3 +327,58 @@ y `--integracion-frontend` para las regresiones reales de fases 1/2.
 Registrar casos, comandos y resultados en el PR hacia `dev`; cerrar después de
 integrar y verificar. No aplicar migraciones de pruebas a la base habitual ni
 editar migraciones ya publicadas. Instalación y upgrade: [README](README.md).
+
+## 9. Cierre backend — B3 (#88)
+
+Antes de empezar se comprobó que estos PR estaban integrados en `dev`:
+
+| Entrega | PR |
+|---|---|
+| B1 #80, base y permisos | [#98](https://github.com/romcode15/gestion-negocios/pull/98) |
+| B2 #81, confirmación | [#99](https://github.com/romcode15/gestion-negocios/pull/99) |
+| B4 #82, opciones | [#100](https://github.com/romcode15/gestion-negocios/pull/100) |
+| B5 #83, registro HTTP | [#107](https://github.com/romcode15/gestion-negocios/pull/107) |
+| B6 #84, listado/detalle | [#112](https://github.com/romcode15/gestion-negocios/pull/112) |
+| B7 #85, anulación | [#101](https://github.com/romcode15/gestion-negocios/pull/101) |
+| B8 #86, trazabilidad | [#102](https://github.com/romcode15/gestion-negocios/pull/102) |
+| B9 #87, concurrencia HTTP | [#103](https://github.com/romcode15/gestion-negocios/pull/103) |
+
+Verificación acotada, desde `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py tests.integration.test_fase3 tests.integration.test_concurrencia_ventas api.common.test_schema
+```
+
+`test_fase3.py` prepara dos negocios con SKU coincidente y una cuenta compartida
+con permisos distintos; solo las fixtures de catálogo, roles y stock usan ORM.
+Login real rota CSRF y todas las ventas/anulaciones pasan por endpoints. El
+recorrido comprueba opciones → venta multilínea → listado/detalle → vínculos →
+anulación → stock devuelto. Incluye redondeo 0.005 → 0.01, catálogo editado e
+inactivo, snapshots conservados y repetición de registro después de anular.
+Las cuentas mínimas no tienen permisos manuales de inventario ni catálogo.
+
+Las carreras usan conexiones PostgreSQL distintas, verifican PID, aplican
+timeouts y solo sincronizan puntos de validación: no simulan el motor, bloqueos
+ni persistencia. Cubren stock compartido, reintento simultáneo, carritos
+disjuntos con la misma clave, anulaciones de ventas distintas y revocación
+durante espera. La unicidad de anulación se resuelve tanto si la detecta
+`full_clean` como si PostgreSQL rechaza el INSERT: 409, sin cambios del perdedor.
+
+La conciliación relee saldos/versiones/historial, suma los deltas desde cero y
+comprueba cada vínculo contra su detalle y actor. La inyección de fallo en el
+segundo vínculo demuestra rollback de venta/anulación, respuesta 500 y posterior
+reintento válido con la misma clave. La suite completa conserva además los
+casos de límites, permisos y concurrencia de cada módulo, y las fases 1/2.
+
+`api/common/test_schema.py` compara las siete operaciones, paginación, filtros,
+entradas separadas, campos exactos de salidas, decimales string y errores planos.
+El verificador temporal ya descubre estas pruebas sin opciones nuevas y no
+utiliza la base del `.env`. No necesita migraciones ni dependencias adicionales.
+
+Para Henry/F3: actualizar `dev` después del merge, instalar dependencias y
+ejecutar `migrate` en su base de desarrollo según el README. Usar las funciones
+tipadas existentes en modo HTTP y preparar datos ficticios persistidos; las
+cuentas de estas pruebas se eliminan al terminar y no sirven para iniciar sesión
+en una base habitual. B3 deja evidencia de API, no acredita la revisión visual
+ni los formularios de ventas reales de F3. Cerrar #88 tras integrar y verificar;
+la fase completa conserva el requisito de cierre frontend #97.

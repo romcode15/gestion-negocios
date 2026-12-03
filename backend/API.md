@@ -1,4 +1,75 @@
-# Base de API y seguridad · Issue #5
+# API y seguridad · Fases 1–3
+
+## Ventas e integración backend · Issue #88
+
+Las siete operaciones de fase 3 están implementadas. Prefijo
+`/api/v1/negocios/{negocio_id}/`, sesión actual y CSRF en escrituras:
+
+| Método y ruta relativa | Respuesta | Permiso |
+|---|---|---|
+| GET `ventas/productos/opciones/` | 200, página de VentaProductoOpcion | registrar_venta |
+| GET `ventas/productos/{producto_id}/` | 200, VentaProductoOpcion | registrar_venta |
+| POST `ventas/` | 201, VentaDetalle (también repetición) | registrar_venta |
+| GET `ventas/` | 200, página de VentaResumen | listar_ventas |
+| GET `ventas/{venta_id}/` | 200, VentaDetalle | Cualquiera de los tres permisos de ventas |
+| POST `ventas/{venta_id}/anulacion/` | 200, VentaDetalle anulada (también repetición) | anular_venta |
+| GET `ventas/{venta_id}/movimientos/` | 200, página de MovimientoVenta | Cualquiera de los tres permisos de ventas |
+
+No hay PATCH/PUT/DELETE. No se exigen permisos manuales de inventario ni lectura
+de catálogo para usar estas operaciones. Páginas de dos registros; filtros,
+campos y escalas exactos en el [contrato común](../fase3.md). Las opciones incluyen
+saldo cero, solo productos/categorías activos y no reservan inventario. Las
+consultas históricas conservan snapshots incluso después de editar el catálogo.
+
+Entradas separadas de las salidas, JSON estricto:
+
+```json
+{"clave_operacion":"b2467ef2-1b30-4a2d-bc3d-d8ffaf393e82","observaciones":"Opcional","detalles":[{"producto_id":12,"cantidad":"1.250","precio_unitario_esperado":"2.50"}]}
+```
+
+```json
+{"clave_operacion":"26bc1757-7a2a-4503-8951-1a35207cc680","motivo":"Error de registro"}
+```
+
+UUID textual canónico con guiones (mayúsculas admitidas); no números ni UUID
+sin guiones. Cantidades y precios son strings decimales, sin redondear entradas.
+Precio final, vendedor, fechas, subtotales y total los resuelve el servidor.
+Errores por línea planos: `errors["detalles.0.cantidad"]` es `string[]`.
+
+Venta/anulación guardan todas sus líneas, movimientos y vínculos en una
+transacción. Salida por línea y entrada compensatoria al anular; cada movimiento
+tiene UUID independiente. Misma clave, actor y contenido normalizado recuperan
+la operación; distinto actor/contenido produce 409 `conflict` con `errors:{}`.
+Los espacios de claves son independientes por negocio y por registro/anulación.
+Un precio esperado desactualizado o nueva anulación de una venta ya anulada
+también producen 409. No reintentar POST automáticamente; conservar clave y
+cuerpo para reintento manual si el resultado es incierto.
+
+Imports internos disponibles:
+
+```python
+from ventas.services.confirmacion import confirmar_venta
+from ventas.services.anulacion import anular_venta
+
+venta = confirmar_venta(contexto, detalles=lineas, clave_operacion=clave, observaciones="")
+venta = anular_venta(contexto, venta_id, clave_operacion=otra_clave, motivo="Corrección")
+```
+
+Los servicios revalidan acceso persistido antes/después de esperas; no importar
+factories de pruebas en código de producción. Confirmación bloquea existencias
+por producto ascendente; anulación bloquea primero Venta y luego existencias.
+No añadir bloqueos en orden inverso. La colisión única de anulación se concilia
+tras rollback del savepoint tanto para `IntegrityError` como para la validación
+previa de Django, conservando otros errores.
+
+Evidencia reproducible de B3: `tests/integration/test_fase3.py` (flujo completo,
+permisos, errores, rollback, conciliación y carreras HTTP) y
+`api/common/test_schema.py` (siete operaciones, solicitudes/respuestas, filtros,
+decimales y errores). Se conserva B9 en `test_concurrencia_ventas.py` y las
+regresiones de fases 1/2. Comandos y preparación en [README](README.md);
+dependencias integradas y límites del cierre en [guía backend](fase3.md#9-cierre-backend--b3-88).
+Henry/F3 (#97) debe comprobar formularios de ventas por HTTP y revisión visual
+después de integrar B3. Las pruebas backend no sustituyen ese cierre frontend.
 
 ## Servicio de confirmación · Issue #81
 
@@ -9,27 +80,27 @@ conserva idempotencia con clave/actor/entrada normalizada. Un precio diferente
 del esperado o una clave reutilizada para otra solicitud produce 409 `conflict`;
 las validaciones por línea conservan claves planas como `detalles.0.cantidad`.
 
-Este es un servicio interno, sin nueva ruta HTTP en B2. B5 implementará POST
-ventas/ y usará la salida compartida con 201 para creación o repetición. B7
-utilizará las utilidades comunes para su anulación. Firmas, orden de bloqueos,
+Este es un servicio interno utilizado por POST ventas/ de B5, con la salida
+compartida y 201 para creación o repetición. B7 utiliza las utilidades comunes
+para su anulación. Firmas, orden de bloqueos,
 pruebas y reglas de integración: [guía backend](fase3.md#5-servicio-de-confirmación--b2-81).
 
 ## Base de ventas · Issue #80
 
 B1 prepara modelos, permisos, [serializers de salida](api/ventas/serializers.py),
-fixtures y composición vacía de URLs. Los endpoints de ventas siguen por
-implementar en B4–B8; no se publican rutas ni respuestas ficticias en Swagger.
-El [contrato común de fase 3](../fase3.md) fija sus siete operaciones y permisos.
+fixtures y composición de URLs completada por B4–B8. El
+[contrato común de fase 3](../fase3.md) fija las siete operaciones implementadas
+y sus permisos; Swagger documenta las vistas reales.
 
 La [guía backend](fase3.md) documenta primitivas, huellas, importaciones, fixtures,
 orden de bloqueos y propiedad por módulo. El servicio público de movimientos de
 fase 2 conserva sus permisos, firma, reintentos y errores; reutiliza las nuevas
 primitivas internas sin conceder acceso manual a quien solo puede vender/anular.
 
-GET y POST de `ventas/` compartirán una vista de colección: B5 compone el mixin
+GET y POST de `ventas/` comparten una vista de colección: B5 compone el mixin
 preparado para B6. No registrar dos vistas con la misma ruta esperando que Django
-resuelva por método. Cada módulo documentará exclusivamente su implementación y
-actualizará el comparador de rutas coordinando con Romel.
+resuelva por método. Cada módulo documenta su implementación y actualiza el
+comparador de rutas coordinando con Romel.
 
 ## Integración y cierre backend · Issue #48
 
@@ -115,6 +186,7 @@ Formato común: `{ code, detail, errors }`. errors es un objeto con listas de me
 | 403 | permission_denied | Falta permiso o acceso al contexto del negocio. |
 | 403 | csrf_failed | Obtener token y permitir reenvío manual. |
 | 404 | not_found | Recurso ausente dentro del contexto autorizado, página o URL API inexistentes. |
+| 409 | conflict | Precio/versión desactualizados, clave reutilizada para otra solicitud o venta ya anulada. Revisar la operación antes de volver a confirmar. |
 
 Otros errores estándar de DRF, como method_not_allowed (405) o unsupported_media_type (415), también conservan el mismo envoltorio. Django ValidationError y DRF ValidationError se normalizan; errores anidados usan rutas de campo con puntos. Las excepciones inesperadas siguen siendo errores internos y no se disfrazan como validaciones.
 
