@@ -2,6 +2,8 @@
 
 Aplicación de fases 1–3 con React, TypeScript y Vite: acceso y administración de negocios, catálogo, inventario, ventas, carrito, consultas y anulación total. Las pantallas utilizan las mismas funciones de API en modo simulado o HTTP.
 
+La [fase 4](../fase4.md) planifica la retirada del modo simulado de ejecución y las pantallas de catálogo configurable e inventario por lote. Su implementación frontend empieza después del cierre backend; entretanto, el modo HTTP actual ya permite usar el [seeder común](../backend/SEED_DESARROLLO.md).
+
 ## Preparar el entorno
 
 Desde la raíz del repositorio, guardar los cambios de otra tarea en su rama antes de actualizar:

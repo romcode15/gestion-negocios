@@ -62,7 +62,7 @@ La **Fase 0** prepara el modelo base de usuario y las tablas que requiere Django
 
 La combinación `(usuario_id, negocio_id)` es única en `membresia`. Una cuenta puede pertenecer a varios negocios y tiene un rol en cada uno. Los permisos que un administrador puede delegar se limitan a su ámbito.
 
-Los siguientes incrementos incorporarán categorías, productos, existencias, movimientos de inventario, ventas y detalles de venta.
+Las fases 2 y 3 ya incorporan categorías, productos, existencias, movimientos, ventas y detalles de venta. La fase 4 amplía ese modelo con configuración opcional de productos e inventario por lote, conservando los datos anteriores.
 
 ## Roles del equipo
 
@@ -106,7 +106,9 @@ Seguir la [guía de GitHub del equipo](guiagithub.md) para nombres de ramas, com
 - **Fase 0 · Preparación del proyecto.** Romel configura el repositorio, Django con PostgreSQL y React con TypeScript, y documenta cómo ejecutar el proyecto desde un clon limpio.
 - **Fase 1 · Usuarios, negocios, roles y membresías.** Tres integrantes trabajan en backend y tres en frontend. El flujo se completa cuando el superadministrador crea un negocio y asigna a su administrador, y este crea un rol con permisos y lo asigna a un usuario mediante su membresía.
 - **Fase 2 · Catálogo e inventario básico.** Integrada en `dev`: categorías, productos, existencias, entradas, salidas, ajustes e historial por negocio. El [contrato común](fase2.md) conserva campos, rutas, permisos y dependencias. Guías de [backend](backend/fase2.md) y [frontend](frontend/fase2.md).
-- **Fase 3 · Ventas e integración con inventario.** El [contrato común](fase3.md) define confirmación multilínea, anulación total, snapshots de precios, permisos y trazabilidad. La base B1 prepara modelos, migraciones y componentes internos; los endpoints y pantallas siguen por implementar en sus issues. Guías de [backend](backend/fase3.md) y [frontend](frontend/fase3.md).
+- **Fase 3 · Ventas e integración con inventario.** Integrada en `dev`: confirmación multilínea, anulación total, snapshots de precios, permisos y trazabilidad, con integración HTTP. [Contrato común](fase3.md) y guías de [backend](backend/fase3.md) y [frontend](frontend/fase3.md).
+- **Fase 4 · Aplicación funcional y catálogo configurable.** La [guía de la fase](fase4.md) define alcance, reglas, reparto y dependencias: backend primero y frontend después de su cierre. Todas las pantallas operan por HTTP con los datos del [seeder](backend/SEED_DESARROLLO.md); las nuevas capacidades se implementan en los issues de esta fase.
+- **Fase 5 · Revisión visual y pruebas de uso.** Verificación de presentación, accesibilidad y experiencia sobre los flujos funcionales conectados que entrega fase 4.
 
 ### Desarrollo en paralelo e integración
 
