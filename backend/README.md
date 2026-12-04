@@ -44,6 +44,8 @@ POST `ventas/{venta_id}/anulacion/` responde 200 al anular o repetir su anulaci√
 
 ## Preparar la cuenta inicial
 
+Para trabajar con escenarios comunes del equipo, usar el [seeder de desarrollo](SEED_DESARROLLO.md): tres negocios, 200 productos, 12 cuentas y 40 ventas, incluidas 10 anuladas, en PostgreSQL real. Incluye instrucciones de primera carga, repetici√≥n sin duplicados y consumo desde React por HTTP. Esta alternativa ya prepara sus propias cuentas; no requiere ejecutar `createsuperuser` para esas cuentas.
+
 ```powershell
 .\.venv\Scripts\python.exe manage.py createsuperuser
 .\.venv\Scripts\python.exe manage.py preparar_accesos --username tu_usuario

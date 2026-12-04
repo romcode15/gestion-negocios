@@ -46,6 +46,8 @@ El proyecto se organiza como un **monorepo**. React consume la API REST de un **
 
 ## Base de datos de partida
 
+Para desarrollar y probar con el mismo conjunto de datos ficticios, seguir la [guía del seeder](backend/SEED_DESARROLLO.md). Crea tres negocios, 200 productos y escenarios de permisos, inventario y ventas en la base PostgreSQL local de cada integrante, consumidos por React en modo HTTP.
+
 La **Fase 0** prepara el modelo base de usuario y las tablas que requiere Django. La **Fase 1** incorpora el núcleo de negocios y acceso. Los nombres de la tabla siguiente representan las entidades del diseño.
 
 | Entidad | Campos principales | Propósito |

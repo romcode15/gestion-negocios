@@ -40,6 +40,8 @@ El proxy de Vite reenvía `/api` a Django. Mantener el mismo hostname en React d
 
 En este modo las operaciones guardan datos reales en la base configurada en backend. Las credenciales y altas del simulador no se trasladan a PostgreSQL.
 
+Para probar con datos comunes, seguir el [seeder de desarrollo](../backend/SEED_DESARROLLO.md): crea tres negocios y 200 productos en Django, además de cuentas y ventas. Mantener `VITE_API_MODE=http` y entrar con una cuenta `seed_admin_*` y la contraseña elegida localmente. Cada integrante carga su propia base; no fijar IDs ni incorporar el manifiesto del seeder a las pantallas.
+
 ## Permisos de las pantallas
 
 | Acción | Permiso |
