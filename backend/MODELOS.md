@@ -1,5 +1,13 @@
 # Núcleo de datos de fase 1 · Issue #4
 
+## Ampliación documentada para fase 4 · Issue #120
+
+El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) y la [guía backend](fase4.md#modelos-que-prepara-b2) fijan los modelos y migraciones que debe implementar #121. El esquema de ejecución actual todavía conserva las fases 1–3; publicar el contrato no crea sus tablas.
+
+La ampliación preserva IDs, registros históricos y huellas: las columnas nuevas de snapshots quedan null en filas anteriores. Los lectores adaptan identidad factor 1 sin escribir sobre esas filas. La transición de stock a lotes tiene un registro auditado propio y no agrega cantidad física; las asignaciones de lotes desglosan el movimiento total, sin duplicar el vínculo de venta existente.
+
+## Alcance original de fase 1
+
 Esta entrega implementa modelos, restricciones y preparación inicial. Sesiones, autorización HTTP y endpoints se desarrollan en #5 y posteriores. Los roles del dominio son independientes de los Groups/Permissions e is_superuser de Django.
 
 ## Imports y relaciones

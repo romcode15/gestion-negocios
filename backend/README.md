@@ -121,7 +121,7 @@ La API de existencias de fase 2 ya está disponible: lista con `consultar_existe
 - [Fase 1](Fase1.md): contrato y criterios de cierre.
 - [Fase 2](fase2.md): guía de catálogo/inventario y reparto de backend; leer también el [contrato común](../fase2.md).
 - [Fase 3](fase3.md): ventas, servicios, primitivas, fixtures y cierre backend B3; [contrato común](../fase3.md).
-- [Fase 4](../fase4.md): planificación del catálogo configurable, lotes, ampliaciones del seeder y cierre backend previo al frontend.
+- [Fase 4](fase4.md): guía backend de modelos, migraciones, firmas, bloqueos y pruebas; [contrato común B1](../fase4.md#contrato-técnico-b1--versión-1) con campos, rutas, permisos y ejemplos. Sus funcionalidades se implementan en #121 y siguientes.
 - [Estructura](ESTRUCTURA.md): carpetas y responsabilidades.
 - [Modelos](MODELOS.md): integridad y preparación inicial.
 - [API y seguridad](API.md): sesiones, permisos, transacciones e imports compartidos.
