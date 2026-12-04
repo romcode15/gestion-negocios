@@ -1,6 +1,7 @@
 """Verifica migraciones y tests en PostgreSQL temporal, sin usar la BD del .env."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -12,6 +13,44 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+
+
+def verificar_seed_desarrollo(backend, env):
+    """Carga el dataset y comprueba su consumo con el cliente HTTP de React."""
+    frontend = backend.parent / "frontend"
+    if not (frontend / "node_modules" / "jsdom").is_dir():
+        raise RuntimeError("Ejecuta npm.cmd ci en frontend antes de verificar el seeder.")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = dict(env, PYTHONIOENCODING="utf-8", VITE_API_MODE="http", INTEGRACION_API_URL=f"http://127.0.0.1:{port}",
+               SEED_DESARROLLO_PASSWORD="Seed-" + secrets.token_urlsafe(24) + "!")
+    command = [sys.executable, "manage.py", "seed_desarrollo", "--confirmar-desarrollo", "--json"]
+    first = subprocess.run(command, cwd=backend, env=env, check=True, capture_output=True, encoding="utf-8")
+    manifest = json.loads(first.stdout)
+    repeated_env = {key: value for key, value in env.items() if key != "SEED_DESARROLLO_PASSWORD"}
+    repeated = subprocess.run(command, cwd=backend, env=repeated_env, check=True, capture_output=True, encoding="utf-8")
+    if json.loads(repeated.stdout) != manifest:
+        raise RuntimeError("La repetición del seeder cambió el manifiesto.")
+    env["SEED_DESARROLLO_MANIFIESTO"] = json.dumps(manifest)
+    process = subprocess.Popen(
+        [sys.executable, "manage.py", "runserver", f"127.0.0.1:{port}", "--noreload"],
+        cwd=backend, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while True:
+            try:
+                with urlopen(env["INTEGRACION_API_URL"] + "/api/v1/auth/csrf/", timeout=1):
+                    break
+            except (URLError, TimeoutError):
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError("Django temporal no respondió para el seeder.")
+                time.sleep(0.1)
+        subprocess.run(["node", "tests/verificar-seed-http.mjs"], cwd=frontend, env=env, check=True)
+    finally:
+        process.terminate()
+        process.wait(timeout=15)
 
 
 def verificar_frontend(backend, env, revision_visual=False):
@@ -148,6 +187,8 @@ def main():
                         help="Después de los tests, probar los formularios React con HTTP real.")
     parser.add_argument("--revision-visual", action="store_true",
                         help="Con --integracion-frontend, mantener Vite/Django temporal para revisión en navegador.")
+    parser.add_argument("--seed-desarrollo", action="store_true",
+                        help="Cargar el seeder y verificar sus datos con el cliente HTTP del frontend.")
     parser.add_argument("test_labels", nargs="*",
                         help="Etiquetas Django opcionales; sin etiquetas se ejecuta toda la suite.")
     options = parser.parse_args()
@@ -205,6 +246,9 @@ def main():
             django("test", *options.test_labels, "--noinput", "--verbosity", "2")
             if options.integracion_frontend:
                 verificar_frontend(backend, env, options.revision_visual)
+            # Después de la conciliación F1–F3, que espera solo sus propias ventas.
+            if options.seed_desarrollo:
+                verificar_seed_desarrollo(backend, env)
         finally:
             # Si start falla después de arrancar, detener también ese proceso.
             if started or (data / "postmaster.pid").exists():

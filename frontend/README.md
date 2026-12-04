@@ -2,6 +2,8 @@
 
 Aplicación de fases 1–3 con React, TypeScript y Vite: acceso y administración de negocios, catálogo, inventario, ventas, carrito, consultas y anulación total. Las pantallas utilizan las mismas funciones de API en modo simulado o HTTP.
 
+La [fase 4](../fase4.md) planifica la retirada del modo simulado de ejecución y las pantallas de catálogo configurable e inventario por lote. Su implementación frontend empieza después del cierre backend; entretanto, el modo HTTP actual ya permite usar el [seeder común](../backend/SEED_DESARROLLO.md).
+
 ## Preparar el entorno
 
 Desde la raíz del repositorio, guardar los cambios de otra tarea en su rama antes de actualizar:
@@ -39,6 +41,8 @@ Las altas y cambios se mantienen en memoria hasta recargar. Solo se conserva la 
 El proxy de Vite reenvía `/api` a Django. Mantener el mismo hostname en React durante la sesión; las llamadas usan rutas relativas y cookies. El cliente obtiene CSRF antes del login y lee el token actual en cada escritura. Ante un error CSRF, permite repetir el envío manualmente.
 
 En este modo las operaciones guardan datos reales en la base configurada en backend. Las credenciales y altas del simulador no se trasladan a PostgreSQL.
+
+Para probar con datos comunes, seguir el [seeder de desarrollo](../backend/SEED_DESARROLLO.md): crea tres negocios y 200 productos en Django, además de cuentas y ventas. Mantener `VITE_API_MODE=http` y entrar con una cuenta `seed_admin_*` y la contraseña elegida localmente. Cada integrante carga su propia base; no fijar IDs ni incorporar el manifiesto del seeder a las pantallas.
 
 ## Permisos de las pantallas
 

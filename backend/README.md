@@ -44,6 +44,8 @@ POST `ventas/{venta_id}/anulacion/` responde 200 al anular o repetir su anulaci�
 
 ## Preparar la cuenta inicial
 
+Para trabajar con escenarios comunes del equipo, usar el [seeder de desarrollo](SEED_DESARROLLO.md): tres negocios, 200 productos, 12 cuentas y 40 ventas, incluidas 10 anuladas, en PostgreSQL real. Incluye instrucciones de primera carga, repetición sin duplicados y consumo desde React por HTTP. Esta alternativa ya prepara sus propias cuentas; no requiere ejecutar `createsuperuser` para esas cuentas.
+
 ```powershell
 .\.venv\Scripts\python.exe manage.py createsuperuser
 .\.venv\Scripts\python.exe manage.py preparar_accesos --username tu_usuario
@@ -119,6 +121,7 @@ La API de existencias de fase 2 ya está disponible: lista con `consultar_existe
 - [Fase 1](Fase1.md): contrato y criterios de cierre.
 - [Fase 2](fase2.md): guía de catálogo/inventario y reparto de backend; leer también el [contrato común](../fase2.md).
 - [Fase 3](fase3.md): ventas, servicios, primitivas, fixtures y cierre backend B3; [contrato común](../fase3.md).
+- [Fase 4](../fase4.md): planificación del catálogo configurable, lotes, ampliaciones del seeder y cierre backend previo al frontend.
 - [Estructura](ESTRUCTURA.md): carpetas y responsabilidades.
 - [Modelos](MODELOS.md): integridad y preparación inicial.
 - [API y seguridad](API.md): sesiones, permisos, transacciones e imports compartidos.

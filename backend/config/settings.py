@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'catalogo',
     'inventario',
     'ventas.apps.VentasConfig',
+    'desarrollo.apps.DesarrolloConfig',
 ]
 
 MIDDLEWARE = [
