@@ -66,6 +66,14 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     setEnviado(snapshot)
     try {
       const payload = operacion.preparar(solicitudDesdeDraft(snapshot))
+      // Un reintento puede conservar el cuerpo original aunque el usuario haya
+      // quitado/añadido las mismas líneas en otro orden. Los índices del error
+      // pertenecen a ese cuerpo congelado, no al orden actual del carrito.
+      const porProducto = new Map(snapshot.lineas.map((linea) => [linea.producto.id, linea]))
+      setEnviado({ ...snapshot, lineas: payload.detalles.map((linea) => ({
+        ...porProducto.get(linea.producto_id)!,
+        cantidad: linea.cantidad, precio_unitario_esperado: linea.precio_unitario_esperado,
+      })) })
       const respuesta = await registrarVenta(negocioId, payload, { signal: control.signal })
       if (control.signal.aborted) return
       setVenta(respuesta)
@@ -125,7 +133,10 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
   if (negocioId === null) return null
   if (venta) return <ResultadoVenta venta={venta} onNuevaVenta={nuevaVenta} />
 
-  const bloqueado = conflicto && !(revisado && cambios.length === 0)
+  const cambiosVigentes = cambios.filter((actual) => draft.lineas.some((linea) => (
+    linea.producto.id === actual.id && linea.precio_unitario_esperado !== actual.precio_venta
+  )))
+  const bloqueado = conflicto && !(revisado && cambiosVigentes.length === 0)
   const total = calcularTotal(draft.lineas)
   const erroresFila = error && enviado
     ? enviado.lineas.map((linea) => ({ linea, errores: erroresLineaVenta(error.errors, enviado, linea.producto.id) }))
@@ -157,10 +168,10 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
         <div role="group" aria-label="Precio cambiado">
           <p>El precio de algún producto cambió. Revisa los precios antes de volver a enviar.</p>
           {!revisado && <Button type="button" disabled={busy} pending={revisando} pendingLabel="Revisando…" onClick={() => { void revisarPrecios() }}>Revisar precios</Button>}
-          {revisado && cambios.length === 0 && <p role="status">Precios revisados. Ya puedes enviar de nuevo.</p>}
-          {cambios.length > 0 && (
+          {revisado && cambiosVigentes.length === 0 && <p role="status">Precios revisados. Ya puedes enviar de nuevo.</p>}
+          {cambiosVigentes.length > 0 && (
             <ul>
-              {cambios.map((actual) => {
+              {cambiosVigentes.map((actual) => {
                 const anterior = draft.lineas.find((linea) => linea.producto.id === actual.id)?.precio_unitario_esperado
                 return (
                   <li key={actual.id}>

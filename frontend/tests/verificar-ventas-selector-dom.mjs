@@ -63,6 +63,7 @@ let originalTransportRequest
 let peticiones = []
 let manipulador = null
 let agregadas = []
+let controlDraft
 
 try {
   const load = (path) => server.ssrLoadModule('/src/' + path)
@@ -107,10 +108,12 @@ try {
     }
     function Arnes() {
       const venta = useVentaDraft()
+      controlDraft = venta
       return h('div', null,
         h('span', { id: 'carrito-prueba' }, String(venta.draft.lineas.length)),
         h(SelectorProductosVenta, {
           busy: venta.busy,
+          productosEnCarrito: venta.draft.lineas.map((linea) => linea.producto.id),
           onAgregar: (producto, cantidad) => { agregadas.push(producto.id); venta.agregar(producto, cantidad) },
         }))
     }
@@ -222,6 +225,23 @@ try {
   await flush(60, 6)
   assert.equal(items().some((item) => /Dom /.test(item.textContent)), false, 'La respuesta tardía del negocio anterior se descarta.')
   console.log('OK DOM contexto: cambio de negocio limpia opciones y carrito y descarta respuestas tardías.')
+
+  // El aviso depende del carrito actual, no del historial de clics del selector.
+  await preparar()
+  await buscar('dom-')
+  const productoAviso = items()[0]
+  await click(productoAviso.querySelector('button'))
+  assert.match(productoAviso.textContent, /Ya está en el carrito/)
+  const productoId = controlDraft.draft.lineas[0].producto.id
+  await act(async () => controlDraft.quitar(productoId)); await flush()
+  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  await click(productoAviso.querySelector('button'))
+  await act(async () => controlDraft.vaciar()); await flush()
+  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  await click(productoAviso.querySelector('button'))
+  await act(async () => { controlDraft.iniciarEnvio(); controlDraft.terminarEnvio(true) }); await flush()
+  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  console.log('OK revisión: quitar, vaciar y confirmar limpian el aviso del selector.')
 
   // 7. Sin permiso: ni se muestra el selector ni se consulta.
   await preparar({ permisos: [] })

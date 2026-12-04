@@ -2,8 +2,9 @@
 
 Leer el [contrato común](../fase3.md), el issue y los contratos de
 [componentes](COMPONENTES.md) y [transporte/API](API.md). Esta guía describe
-trabajo pendiente: B1 prepara el backend base; F1–F9 implementan frontend.
-El contrato está disponible antes de los endpoints y permite trabajo paralelo.
+el estado integrado: B1–B9 y F1–F9 están implementados en `dev`. Los cierres
+backend #88 y frontend #97 se integraron mediante PR #114 y #115. La revisión
+#116 conserva el contrato y corrige estados del carrito y sus reintentos.
 
 ## 1. Rutas y responsabilidad
 
@@ -115,12 +116,12 @@ Copias de estado se publican juntas tras validar toda la operación; errores
 no dejan saldos, líneas o vínculos parciales. La simulación no acredita
 bloqueos PostgreSQL ni integración real.
 
-Los tres nuevos permisos se agregan a administradores predefinidos del mock
-cuando F2 lo implemente. Backend B1 ya prepara 19 permisos de negocio; los
+Los tres nuevos permisos están agregados a administradores predefinidos del mock.
+Backend B1 prepara 19 permisos de negocio; los
 roles personalizados/globales conservan los suyos. No asumir IDs o conteos
 antiguos en pruebas: buscar códigos y usar las respuestas reales.
 
-F3 espera F6/F9 y B3, comprueba el flujo completo con formularios y HTTP real
+F3, integrado después de F6/F9 y B3, comprueba el flujo completo con formularios y HTTP real
 hacia PostgreSQL temporal. Se concilian ventas/total/snapshots/stock/versiones
 y movimientos desde otra conexión. Probar faltantes en una línea, precio409,
 CSRF, permisos mínimos separados, producto inactivo al anular, respuesta
@@ -157,3 +158,24 @@ F3 amplía la ejecución desde backend:
 Una rama por issue desde `dev`, PR hacia `dev`, revisión y cierre después de
 integrar/verificar. El cierre backend B3 no espera F3. La fase completa exige
 ambos; no introducir dependencias circulares ni cerrar por funcionar en mock.
+
+## 7. Revisión integrada posterior al cierre (#116)
+
+Los verificadores están en `frontend/tests/`. `npm.cmd test` ejecuta los casos
+unitarios/DOM y transporte sustituido; la integración real se ejecuta desde
+`backend` mediante `tools/verificar_postgres.py --integracion-frontend`.
+`tests/verificar-integracion.mjs` compone fases 1/2 con
+`tests/verificar-ventas-integracion.mjs`; el verificador Python concilia ventas,
+anulaciones, snapshots, vínculos, saldos y versiones desde otro proceso.
+
+El selector recibe `productosEnCarrito` desde el borrador actual, sin un segundo
+registro de productos añadidos. Quitar, vaciar o confirmar elimina su aviso.
+Confirmación asocia los índices de errores al payload congelado realmente
+enviado, incluso cuando el carrito equivalente cambia de orden entre intentos.
+Tras revisar precios, quitar una línea en conflicto elimina su pendiente y
+permite confirmar las restantes; no acepta precios nuevos automáticamente.
+
+Las regresiones se encuentran en `tests/verificar-ventas-selector-dom.mjs` y
+`tests/verificar-ventas-confirmacion-dom.mjs`, ambas incluidas en la suite común.
+La revisión de layout en navegador se registra por separado en
+[COMPONENTES.md](COMPONENTES.md#revisión-integrada-de-fase-3-116).

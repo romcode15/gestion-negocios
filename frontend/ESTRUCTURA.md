@@ -11,7 +11,8 @@ el entorno HTTP necesario; su comando de ejecución no cambia.
 
 ## Base de ventas · Fase 3 / F1 (#89)
 
-Base revisada: `dev` en `02fd4ee`, con PR #79 y las bases B1/B2 integradas.
+Estado actual: fases 1–3 integradas en `dev`, incluidos los cierres #88/#97
+(PR #114/#115). La revisión #116 conserva esta estructura y el contrato.
 Fuentes: [contrato común](../fase3.md) y [guía frontend](fase3.md).
 
 ```text
@@ -27,22 +28,27 @@ src/features/ventas/
 │   └── index.ts                 # Exportaciones públicas
 ├── pages/
 │   ├── NuevaVentaPage.tsx       # Composición de Henry
-│   ├── VentasPage.tsx           # Entrada informativa; Kelvin desde F7
+│   ├── VentasPage.tsx           # Listado, detalle y anulación; Kelvin/F7–F9
 │   └── index.ts
 └── components/
     ├── shared/
     │   ├── contracts.ts         # Props/callbacks de piezas independientes
     │   ├── erroresLinea.ts      # Errores por snapshot enviado
     │   └── PiezaVentaPendiente.tsx
-    └── nueva/
-        ├── SelectorProductosVenta.tsx # Stub; Diana/F4 (#91)
-        ├── CarritoVenta.tsx           # Stub; Diana/F5 (#92)
-        └── ConfirmarVenta.tsx         # Stub; Diana/F6 (#93)
+    ├── nueva/
+    │   ├── SelectorProductosVenta.tsx # Diana/F4 (#91)
+    │   ├── CarritoVenta.tsx           # Diana/F5 (#92)
+    │   └── ConfirmarVenta.tsx         # Diana/F6 (#93)
+    └── consulta/
+        ├── ListaVentas.tsx
+        ├── DetalleVentaPanel.tsx
+        ├── MovimientosVenta.tsx
+        └── AnularVentaModal.tsx
 ```
 
 Henry mantiene rutas, `draft/`, `components/shared/` y la composición de
-`NuevaVentaPage`. Diana sustituye los tres stubs de `nueva/` manteniendo sus
-exportaciones y props. Kelvin completa `VentasPage` y crea
+`NuevaVentaPage`. Diana mantiene las piezas de `nueva/` y sus exportaciones y
+props. Kelvin mantiene `VentasPage` y
 `components/consulta/{ListaVentas,DetalleVentaPanel,MovimientosVenta,AnularVentaModal}`
 en F7–F9. No duplicar provider ni importar páginas de otro autor para obtener
 estado. Coordinar cambios a contratos compartidos con Henry.
@@ -60,9 +66,9 @@ Rutas del router existente:
 - `/negocio/nueva-venta`: `registrar_venta`.
 - `/negocio/ventas`: cualquiera de `registrar_venta`, `listar_ventas`, `anular_venta`.
 
-Los placeholders informan qué está pendiente, sin formularios, éxito ficticio
-ni llamadas HTTP. Sin `listar_ventas`, la base indica que el detalle por ID se
-completará en F8. F2 amplía los administradores del mock con los tres nuevos
+Las pantallas de ventas están implementadas. Sin `listar_ventas`, se permite
+abrir detalle por ID conocido con registrar o anular, sin consultar el listado.
+F2 amplía los administradores del mock con los tres nuevos
 códigos, conservando roles limitados. La navegación ya
 acepta sesiones autorizadas que contengan los códigos de ventas.
 

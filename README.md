@@ -2,7 +2,7 @@
 
 Sistema web multi-tenant desarrollado para la materia de Aplicaciones Web. Permite gestionar distintos negocios desde una misma plataforma, como tiendas, ferreterías, farmacias y restaurantes.
 
-Las fases 1 y 2 cubren usuarios, negocios, roles, permisos, catálogo e inventario. La fase 3 prepara ventas y su integración con las existencias.
+Las fases 1 y 2 cubren usuarios, negocios, roles, permisos, catálogo e inventario. La fase 3 incorpora ventas, carrito, consultas y anulación total con devolución de existencias, integrados por HTTP entre React, Django y PostgreSQL.
 
 ## Funcionamiento del sistema
 

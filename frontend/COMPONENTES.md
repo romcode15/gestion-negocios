@@ -4,10 +4,10 @@
 
 `NuevaVentaPage` compone `SelectorProductosVenta`, `CarritoVenta` y
 `ConfirmarVenta` dentro de `VentaDraftProvider`, sin agregar otro router ni
-modificar los formularios de fases 1/2. Las tres piezas son stubs informativos
-que Diana completará en F4–F6; todavía no consultan, reservan ni confirman ventas.
-`VentasPage` reserva la entrada de Kelvin/F7–F9. El detalle será un panel y
-la anulación un único FormModal, sin diálogos o formularios anidados.
+modificar los formularios de fases 1/2. F4–F6 implementan búsqueda, carrito y
+confirmación; F7–F9 implementan `VentasPage`, detalle, vínculos y anulación.
+El detalle es un panel y la anulación un único FormModal, sin diálogos o
+formularios anidados. El cierre HTTP #97 está integrado mediante PR #115.
 
 ### Borrador compartido
 
@@ -68,12 +68,12 @@ Contratos importables en `features/ventas/components/shared/contracts.ts`:
 
 | Pieza | Props/callbacks | Responsable |
 |---|---|---|
-| `SelectorProductosVenta` | `onAgregar`, `busy?` | Diana/F4 |
+| `SelectorProductosVenta` | `onAgregar`, `busy?`, `productosEnCarrito?` (IDs del borrador actual) | Diana/F4 |
 | `CarritoVenta` | `draft`, `onCambiarCantidad`, `onQuitar`, `onVaciar`, `busy?`, `error?`, `snapshotEnviado?` | Diana/F5 |
 | `ConfirmarVenta` | `draft`, `busy`, `onCambiarObservaciones`, `onRevisarProducto`, `onIniciarEnvio`, `onTerminarEnvio` | Diana/F6 |
 | `ListaVentasProps<Resumen>` | `seleccionadoId`, `refreshKey`, `onSeleccionar(venta)` | Kelvin/F7 |
 | `DetalleVentaPanelProps<Detalle>` | `ventaId`, `refreshKey`, `onCargada(venta|null)`, `onSolicitarAnulacion(venta)` | Kelvin/F8 |
-| `AnularVentaModalProps<Detalle>` | `venta`, `onClose`, `onAnulada(venta)` | Kelvin/F9 |
+| `AnularVentaModalProps<Detalle>` | `venta`, `onClose`, `onAnulada(venta)`; el componente admite además `onActualizada?` para consultar tras 409 | Kelvin/F9 |
 
 Los genéricos de consulta se concretan con `VentaResumen`/`VentaDetalle` de F2,
 sin duplicar sus modelos. F7 ya monta `ListaVentas` en `VentasPage`: muestra
@@ -89,8 +89,8 @@ total, vendedor, observaciones, fecha, estado y anulación auditada, sin editar
 ni mezclar el producto actual. `MovimientosVenta` pagina los vínculos con solo
 `page` mediante `listarMovimientosVenta`, sin `listar_movimientos` ni catálogo.
 El detalle es `role="region"`, nunca diálogo; el botón «Solicitar anulación»
-solo alimenta el callback de F9, que abrirá el único FormModal. Kelvin mantiene
-selección, cierre y `refreshKey` locales; F9 usará `onAnulada` para incrementar
+alimenta el callback de F9, que abre el único FormModal. Kelvin mantiene
+selección, cierre y `refreshKey` locales; F9 usa `onAnulada` para incrementar
 ese refresco sin borrar filtros. Abrir anulación exige `anular_venta` y venta
 confirmada; su formulario mantiene pending, cancelación, foco y errores.
 
@@ -125,7 +125,7 @@ paginada y recuperación de página, permisos alternativos sin listado ni catál
 ID ajeno, error/reintento, cierre, lectura accesible, controles de F9 sin modal
 anidado y refresco tras anulación sin datos previos. Las pruebas DOM no
 sustituyen revisión visual ni integración de ventas; F3 (#97) validará
-HTTP/PostgreSQL y navegador tras los módulos correspondientes.
+HTTP/PostgreSQL; el estado actual del cierre y navegador se registra al final.
 
 Resultados del 28/11/2026: `npm.cmd run lint`, `npm.cmd run build`,
 `npm.cmd run test:ventas-base`, `npm.cmd run test:ventas-api`,
@@ -339,3 +339,47 @@ Los consumidores existentes pueden seguir pasando únicamente `cargar`.
 React: edición en la segunda página, desactivación de su última fila, alta fuera
 del filtro y limpieza al cambiar a otro negocio autorizado. Se incluye en
 `npm.cmd test`.
+
+## Revisión integrada de fase 3 (#116)
+
+Se verificó la integración en `dev` de B3 (#88, PR #114) y F3 (#97, PR #115).
+El backend y frontend conservan las siete operaciones y tres permisos de ventas,
+decimales string, snapshots históricos, idempotencia y transacciones completas.
+
+Correcciones posteriores al cierre:
+
+- `SelectorProductosVenta` recibe `productosEnCarrito` del borrador; su aviso
+  desaparece al quitar, vaciar o confirmar. No mantiene un segundo carrito local.
+- `ConfirmarVenta` reconstruye el orden del snapshot desde los detalles del
+  cuerpo congelado realmente enviado. Un reintento equivalente puede conservar
+  el orden original aunque las líneas visibles se hayan reordenado; los errores
+  siguen asociados al producto correcto.
+- La revisión de precios solo mantiene pendientes de líneas que siguen en el
+  carrito. Quitar la línea en conflicto permite confirmar las restantes después
+  de la revisión explícita, sin aceptar precios nuevos automáticamente.
+
+Las regresiones de estos casos se reprodujeron antes de corregir y se verifican
+en `tests/verificar-ventas-selector-dom.mjs` y
+`tests/verificar-ventas-confirmacion-dom.mjs`, incluidas en la suite completa.
+
+Validación funcional: `npm.cmd run lint`, `npm.cmd run build` y `npm.cmd test`
+aprobados. La suite PostgreSQL aprobó **452 pruebas**. El flujo real ejecuta
+`tests/verificar-integracion.mjs` y `tests/verificar-ventas-integracion.mjs` con
+React → Vite → Django → PostgreSQL. Otro proceso concilia seis ventas, cinco
+anulaciones, trece vínculos, snapshots, saldos, versiones y commits tardíos.
+Las cuentas y datos son ficticios y la base temporal está aislada del `.env`.
+
+**Revisión visual de #116: no realizada.** Se preparó el entorno HTTP temporal,
+pero el control web no estaba disponible y no se pudo capturar Chrome
+minimizado. Romel indicó continuar con la revisión funcional. No se atribuye
+a jsdom evidencia de layout, móvil, scroll o revisión visual nueva, ni se
+modifica la evidencia histórica de los cierres anteriores. Para repetirla,
+definir una contraseña temporal privada en `INTEGRACION_PASSWORD` y ejecutar
+desde `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --revision-visual
+```
+
+El comando muestra URL y cuenta temporal. Pulsar Enter al terminar detiene
+Vite/Django y elimina la base; no subir credenciales al repositorio.

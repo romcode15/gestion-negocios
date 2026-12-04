@@ -12,11 +12,11 @@ import type { VentaProductoOpcion } from '../../types'
 import type { SelectorProductosVentaProps } from '../shared/contracts'
 import { ProductoVentaOpcion } from './ProductoVentaOpcion'
 
-export function SelectorProductosVenta({ onAgregar, busy = false }: SelectorProductosVentaProps) {
+export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCarrito = [] }: SelectorProductosVentaProps) {
   const [page, setPage] = useState(1)
   const [texto, setTexto] = useState('')
   const [search, setSearch] = useState('')
-  const [agregados, setAgregados] = useState<ReadonlySet<number>>(new Set())
+  const enCarrito = new Set(productosEnCarrito)
 
   const cargar = useCallback(
     ({ negocioId, signal }: ContextoConsulta): Promise<Pagina<VentaProductoOpcion> | null> => {
@@ -31,11 +31,6 @@ export function SelectorProductosVenta({ onAgregar, busy = false }: SelectorProd
     evento.preventDefault()
     setSearch(texto.trim())
     setPage(1)
-  }
-
-  function agregar(producto: VentaProductoOpcion) {
-    onAgregar(producto)
-    setAgregados((previos) => new Set(previos).add(producto.id))
   }
 
   return (
@@ -53,7 +48,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false }: SelectorProd
         ? <EmptyState title="No hay productos para vender con esta búsqueda" />
         : <ul>
             {data.results.map((p) => (
-              <ProductoVentaOpcion key={p.id} producto={p} enCarrito={agregados.has(p.id)} busy={busy} onAgregar={agregar} />
+              <ProductoVentaOpcion key={p.id} producto={p} enCarrito={enCarrito.has(p.id)} busy={busy} onAgregar={onAgregar} />
             ))}
           </ul>)}
 

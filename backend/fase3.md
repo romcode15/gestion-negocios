@@ -10,8 +10,10 @@ La app `ventas` cuenta con modelos/migración, permisos, serializers, fixtures y
 servicios de confirmación y anulación. Las siete operaciones del contrato están
 implementadas en `api/ventas/` y documentadas en Swagger junto con fases 1/2.
 B3 (#88) agrega el recorrido integrado con sesiones/CSRF, conciliación de stock,
-snapshots y carreras HTTP reales. La integración frontend y revisión visual
-siguen en F3 (#97), que comienza después de integrar y verificar B3 en `dev`.
+snapshots y carreras HTTP reales. El cierre frontend F3 (#97) está integrado
+mediante PR #115; el verificador incluye sus formularios HTTP y conciliación
+independiente. La revisión posterior #116 se documenta también en
+[componentes frontend](../frontend/COMPONENTES.md#revisión-integrada-de-fase-3-116).
 
 No construir ventas llamando por HTTP a movimientos manuales, ni conceder
 `registrar_salida` o `registrar_entrada`
@@ -380,5 +382,8 @@ ejecutar `migrate` en su base de desarrollo según el README. Usar las funciones
 tipadas existentes en modo HTTP y preparar datos ficticios persistidos; las
 cuentas de estas pruebas se eliminan al terminar y no sirven para iniciar sesión
 en una base habitual. B3 deja evidencia de API, no acredita la revisión visual
-ni los formularios de ventas reales de F3. Cerrar #88 tras integrar y verificar;
-la fase completa conserva el requisito de cierre frontend #97.
+ni los formularios de ventas reales de F3. #88 y #97 ya están integrados y
+cerrados. El comando `--integracion-frontend` también ejecuta ahora
+`frontend/tests/verificar-ventas-integracion.mjs`, con los formularios reales y
+reconciliación independiente de seis ventas, cinco anulaciones y trece vínculos
+en su escenario. La revisión visual se registra por separado.

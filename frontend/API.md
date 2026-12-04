@@ -468,3 +468,28 @@ Resultado del 26/11/2026: `npm.cmd run test:ventas-api`, `npm.cmd run lint`,
 `npm.cmd run build` y `npm.cmd test`, correctos. Las regresiones consultan el
 catálogo de permisos y la versión real de la semilla, sin fijar los antiguos
 16 permisos o versión 1 de Ferretería. No se retiraron pruebas de acceso denegado.
+
+## Cierre HTTP de ventas y revisión integrada (#97/#116)
+
+El alcance limitado de F2 descrito arriba corresponde a su entrega histórica.
+F3 está integrado mediante PR #115. Desde `backend`,
+`tools/verificar_postgres.py --integracion-frontend` ejecuta las pruebas Django,
+`frontend/tests/verificar-integracion.mjs` y el bloque
+`frontend/tests/verificar-ventas-integracion.mjs` contra servidores reales y
+PostgreSQL temporal; no sustituye respuestas para inventar persistencia.
+
+El flujo comprueba HALF_UP multilínea, roles registrar/listar/anular separados,
+stock insuficiente, precio 409, catálogo inactivo, CSRF, pérdida de respuesta
+después del commit, reintentos manuales y doble envío, detalle/vínculos,
+recarga y cambios de negocio/sesión con respuestas tardías. Otro proceso
+concilia seis ventas, cinco anulaciones, trece vínculos, snapshots y saldos.
+
+La revisión #116 conserva el cuerpo y UUID de reintento y toma de ese cuerpo
+el orden de los índices `detalles.N.campo`. El borrador es la única fuente de
+los avisos del selector. Retirar una línea en conflicto, después de revisar
+precios, no bloquea las restantes ni acepta precios automáticamente.
+
+Regresiones DOM en `tests/verificar-ventas-confirmacion-dom.mjs` y
+`tests/verificar-ventas-selector-dom.mjs`, incluidas en `npm.cmd test`.
+La evidencia de navegador se registra separadamente en
+[COMPONENTES.md](COMPONENTES.md#revisión-integrada-de-fase-3-116).

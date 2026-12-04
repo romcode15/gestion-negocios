@@ -169,9 +169,11 @@ demuestra rollback ante fallos, no solo respuestas correctas de la API.
 
 Antes de integrar ejecutar la suite completa y las regresiones React existentes
 con `tools/verificar_postgres.py --integracion-frontend`, además de OpenAPI y
-Swagger indicados arriba. Esa opción cubre los formularios HTTP de fases 1/2;
-los formularios de **ventas** y su revisión visual corresponden a #97 (Henry).
-No dar por terminado el frontend de fase 3 por aprobar el cierre backend.
+Swagger indicados arriba. Esa opción cubre los formularios HTTP de fases 1/2
+y de ventas, incorporados por #97 (Henry, PR #115). El escenario de ventas
+concilia en otro proceso seis ventas, cinco anulaciones, trece vínculos,
+snapshots, saldos y versiones. La revisión visual en navegador se registra
+aparte en [componentes frontend](../frontend/COMPONENTES.md#revisión-integrada-de-fase-3-116).
 
 Para probar ventas manualmente con Swagger:
 
