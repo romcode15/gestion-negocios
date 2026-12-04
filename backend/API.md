@@ -112,7 +112,7 @@ Las APIs de categorías, productos, existencias, movimientos y ajustes están in
 | Acceso y errores | El mismo archivo | Cuenta compartida con permisos distintos por negocio, ausencia de acceso implícito de plataforma, inactivos, tenant ajeno y rechazo sin cambios parciales. |
 | Peticiones concurrentes | El mismo archivo | Entradas acumuladas, salidas sin sobregiro, ajustes con versión, reintentos simultáneos y colisión de clave entre productos con rollback del perdedor. |
 | Contrato público | `api/common/test_schema.py` | Rutas/métodos, inputs obligatorios y opcionales, respuestas, opciones, paginación, decimales string y conflictos 409. |
-| Formularios conectados | `frontend/verificar-integracion.mjs` | React con HTTP real hacia Django/PostgreSQL; complementa el cierre backend. |
+| Formularios conectados | `frontend/tests/verificar-integracion.mjs` | React con HTTP real hacia Django/PostgreSQL; complementa el cierre backend. |
 
 Las pruebas de concurrencia llaman los endpoints completos y registran los PID de PostgreSQL dentro de cada transacción. Las barreras sincronizan puntos de la ejecución para reproducir las carreras; no sustituyen autenticación, consultas, bloqueo ni persistencia. La prueba de fallo de guardado inyecta una excepción después de modificar el saldo para demostrar que la petición revierte saldo, versión e historial, sin convertir fallos inesperados en validaciones.
 
@@ -352,4 +352,4 @@ Para probar manualmente el flujo: preparar catálogo y cuenta de plataforma seg�
 
 Para pruebas automatizadas independientes, Sebastián y Diego usan crear_contexto_negocio o crear_dos_negocios de tests/support/factories.py. Esas fábricas preparan modelos directamente en la base de pruebas y no dependen de estos endpoints ni de los de otro compañero.
 
-La suite en api/plataforma/tests/test_platform.py verifica creación, lectura paginada, permisos independientes, validación de campos, CSRF, ausencia de hashes, inicialización de dos negocios, revalidación del administrador y rollback. Comprueba además un duplicado concurrente con conexiones reales separadas. La prueba `frontend/verificar-integracion.mjs` usa los formularios React contra Django y PostgreSQL temporales mediante la opción `--integracion-frontend` del verificador.
+La suite en api/plataforma/tests/test_platform.py verifica creación, lectura paginada, permisos independientes, validación de campos, CSRF, ausencia de hashes, inicialización de dos negocios, revalidación del administrador y rollback. Comprueba además un duplicado concurrente con conexiones reales separadas. La prueba `frontend/tests/verificar-integracion.mjs` usa los formularios React contra Django y PostgreSQL temporales mediante la opción `--integracion-frontend` del verificador.

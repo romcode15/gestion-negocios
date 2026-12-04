@@ -1,5 +1,14 @@
 # Estructura de desarrollo del frontend
 
+## Scripts de pruebas
+
+Los verificadores `.mjs` se encuentran en `frontend/tests/`, separados del
+código de aplicación de `src/`. Ejecutar `npm.cmd test` o los comandos
+`npm.cmd run test:<modulo>` desde `frontend/`. Los scripts individuales se
+ejecutan como `node tests/verificar-api.mjs`, también desde `frontend/`.
+El verificador de PostgreSQL invoca `tests/verificar-integracion.mjs` con
+el entorno HTTP necesario; su comando de ejecución no cambia.
+
 ## Base de ventas · Fase 3 / F1 (#89)
 
 Base revisada: `dev` en `02fd4ee`, con PR #79 y las bases B1/B2 integradas.

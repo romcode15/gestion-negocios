@@ -48,6 +48,7 @@ function holdNext(matches) {
   return { received, release: () => { releases.delete(release); release() } }
 }
 let omitCsrf = false
+let omitSalesCsrf = false
 globalThis.fetch = async (path, options = {}) => {
   if (typeof path !== 'string' || !path.startsWith('/api/')) return nativeFetch(path, options)
   const headers = new Headers(options.headers)
@@ -57,9 +58,13 @@ globalThis.fetch = async (path, options = {}) => {
     headers.delete('X-CSRFToken')
     omitCsrf = false
   }
+  if (omitSalesCsrf && options.method === 'POST' && path.includes('/ventas/')) {
+    headers.delete('X-CSRFToken'); omitSalesCsrf = false
+  }
   const response = await nativeFetch(origin + path, { ...options, headers })
   for (const cookie of response.headers.getSetCookie()) dom.cookieJar.setCookieSync(cookie, origin)
   const request = { path, method: options.method ?? 'GET', status: response.status }
+  if (path.includes('/ventas/') && options.body) request.payload = JSON.parse(options.body)
   requests.push(request)
   if (intercept?.matches(request)) {
     const current = intercept
@@ -557,6 +562,16 @@ try {
   assert.equal(document.body.style.overflow, '')
   await fail(() => auth.obtenerSesion(), 'not_authenticated', 403)
   console.log('OK F3 ampliado: edición, rollback, respuesta perdida/reintento, CSRF real, busy/envío único, permisos mínimos, filtros/páginas, dos negocios, solicitudes tardías, recarga y logout.')
+  const { verificarVentasIntegracion } = await import('./verificar-ventas-integracion.mjs')
+  await verificarVentasIntegracion({ load, inAct, go, until, change, submit, clickButton, dialog, login, logout,
+    requests, nextResponse, holdNext, omitirCsrf: () => { omitSalesCsrf = true },
+    recargar: async () => {
+      await act(async () => root.unmount())
+      root = createRoot(document.getElementById('root'))
+      await act(async () => root.render(React.createElement(App)))
+      await until(() => document.querySelector('#negocio-activo'), 'recarga de sesión de ventas')
+    },
+  })
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')

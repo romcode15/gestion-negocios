@@ -47,7 +47,7 @@ def verificar_frontend(backend, env, revision_visual=False):
                 if process.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError("Django temporal no respondió para la integración.")
                 time.sleep(0.1)
-        subprocess.run(["node", "verificar-integracion.mjs"], cwd=frontend, env=env, check=True)
+        subprocess.run(["node", "tests/verificar-integracion.mjs"], cwd=frontend, env=env, check=True)
         # Otra conexión/proceso verifica lo persistido, además de las respuestas
         # de la API. No prepara saldos ni modifica el resultado de los formularios.
         persistencia = """
@@ -75,6 +75,33 @@ for saldo in Existencia.objects.select_related('producto'):
 assert MovimientoInventario.objects.filter(motivo='Respuesta perdida F3').count() == 1
 assert MovimientoInventario.objects.filter(motivo='Envío único F3').count() == 1
 assert not MovimientoInventario.objects.filter(motivo='Salida insuficiente HTTP').exists()
+from ventas.models import Venta, AnulacionVenta, VinculoMovimientoVenta
+from decimal import ROUND_HALF_UP
+assert Venta.objects.count() == 6
+assert AnulacionVenta.objects.count() == 5
+assert Venta.objects.filter(estado='confirmada').count() == 1
+assert VinculoMovimientoVenta.objects.count() == 13
+assert AnulacionVenta.objects.filter(motivo='Anulación perdida ventas F3').count() == 1
+assert AnulacionVenta.objects.filter(motivo='Envío único anulación ventas F3').count() == 1
+for venta in Venta.objects.prefetch_related('detalles'):
+    total = Decimal('0.00')
+    for detalle in venta.detalles.all():
+        assert detalle.subtotal == (detalle.cantidad * detalle.precio_unitario).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        total += detalle.subtotal
+        assert detalle.vinculos_movimientos.filter(operacion='venta').count() == 1
+        assert detalle.vinculos_movimientos.filter(operacion='anulacion').count() == (1 if venta.estado == 'anulada' else 0)
+        for vinculo in detalle.vinculos_movimientos.select_related('movimiento'):
+            assert vinculo.movimiento.negocio_id == venta.negocio_id == detalle.negocio_id
+            assert vinculo.movimiento.producto_id == detalle.producto_id
+            assert vinculo.movimiento.cantidad == (-detalle.cantidad if vinculo.operacion == 'venta' else detalle.cantidad)
+    assert venta.total == total
+primera = Venta.objects.order_by('id').first()
+assert primera.total == Decimal('0.02') and primera.detalles.count() == 2
+assert all(d.precio_unitario == Decimal('0.04') and d.subtotal == Decimal('0.01') for d in primera.detalles.all())
+assert Existencia.objects.get(producto__sku='V3-A', producto__nombre='Venta F3 A').cantidad == Decimal('2.000')
+assert Existencia.objects.get(producto__sku='V3-B').cantidad == Decimal('1.875')
+assert Existencia.objects.get(producto__nombre='Producto homónimo de otro negocio').cantidad == 0
+print('OK PostgreSQL ventas: 6 ventas, 5 anulaciones, HALF_UP, snapshots, 13 vínculos únicos, saldos/versiones y commits tardíos conciliados.')
 print('OK PostgreSQL: persistencia de formularios, conciliación completa, versiones y ausencia de duplicados/cambios parciales.')
 """
         subprocess.run([sys.executable, "-c", persistencia], cwd=backend, env=env, check=True)

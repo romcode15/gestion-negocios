@@ -107,19 +107,19 @@ modifica OpenAPI ni desactiva CSRF: todavía no realiza escrituras.
 
 ### Verificación de la base
 
-`verificar-ventas-base.mjs`, incluido en `npm.cmd test`, comprueba límites,
+`tests/verificar-ventas-base.mjs`, incluido en `npm.cmd test`, comprueba límites,
 decimales/unidad, duplicados, conservación de precios, snapshots/errores por
 línea, bloqueo síncrono, éxito/error, aislamiento por negocio/sesión, inactivos,
 solicitud tardía, rutas con permisos mínimos/alternativos y ausencia de llamadas
 HTTP de los placeholders. Un consumidor de prueba usa FormModal para verificar
 foco, Tab/Escape/busy y desmontaje; no se presenta como confirmación funcional.
-`verificar-modales.mjs` incluye los permisos nuevos y conserva las regresiones.
-`verificar-ventas-listado.mjs`, incluido en la suite común, comprueba columnas,
+`tests/verificar-modales.mjs` incluye los permisos nuevos y conserva las regresiones.
+`tests/verificar-ventas-listado.mjs`, incluido en la suite común, comprueba columnas,
 ambos estados, importes/fechas legibles, búsqueda por observaciones/nombre/SKU,
 filtros con zona y rango exclusivo, paginación, vacío, error/reintento,
 recuperación de página sin perder filtros, apertura por ID seguro, permiso
 aislado, tenant ajeno, inactivos y descarte de respuestas tardías.
-`verificar-ventas-detalle.mjs`, incluido en la suite común, comprueba detalle
+`tests/verificar-ventas-detalle.mjs`, incluido en la suite común, comprueba detalle
 canónico y anulación auditada, snapshot con producto inactivo, trazabilidad
 paginada y recuperación de página, permisos alternativos sin listado ni catálogo,
 ID ajeno, error/reintento, cierre, lectura accesible, controles de F9 sin modal
@@ -131,7 +131,7 @@ Resultados del 28/11/2026: `npm.cmd run lint`, `npm.cmd run build`,
 `npm.cmd run test:ventas-base`, `npm.cmd run test:ventas-api`,
 `npm.cmd run test:ventas-listado`, `npm.cmd run test:ventas-detalle` y
 `npm.cmd test`: correctos. La suite completa conserva regresiones de fases 1/2.
-Se corrigió una espera fija en `verificar-flujos.mjs`: ahora espera el catálogo
+Se corrigió una espera fija en `tests/verificar-flujos.mjs`: ahora espera el catálogo
 de permisos paginado antes de comprobar sus nombres, sin retirar la validación.
 No se ejecutó integración HTTP/PostgreSQL de ventas ni revisión visual nueva:
 esta entrega es la base de composición, no los módulos F2/F4–F9.
@@ -262,7 +262,7 @@ Cada carpeta incluye components/ reservado. Las páginas actuales son stubs info
 
 Desde frontend: `npm.cmd run test:modales`, `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build`.
 
-`verificar-modales.mjs` usa DOM en jsdom y comprueba portal/ARIA, foco inicial, Tab/Shift+Tab, Escape, fondo/clic interno, botón, busy, restauración de overflow/inert, limpieza de listeners, StrictMode, un solo formulario, cancelar/submit, validación visible, bloqueo síncrono del consumidor y desmontaje forzoso. Comprueba cada permiso alternativo, acceso denegado y datos/contexto de otro negocio, con descarte de respuestas viejas. No ejecuta escrituras ni prueba reglas de inventario ajenas al componente.
+`tests/verificar-modales.mjs` usa DOM en jsdom y comprueba portal/ARIA, foco inicial, Tab/Shift+Tab, Escape, fondo/clic interno, botón, busy, restauración de overflow/inert, limpieza de listeners, StrictMode, un solo formulario, cancelar/submit, validación visible, bloqueo síncrono del consumidor y desmontaje forzoso. Comprueba cada permiso alternativo, acceso denegado y datos/contexto de otro negocio, con descarte de respuestas viejas. No ejecuta escrituras ni prueba reglas de inventario ajenas al componente.
 
 El caso de tamaño pequeño monta el formulario con viewport de prueba 320×568 y comprueba su DOM; **jsdom no mide el layout ni sustituye una revisión visual**. En la entrega #49 la revisión visual quedó pendiente y todavía no se declaraba integración con Django/PostgreSQL. Los resultados posteriores de integración y el cierre visual se registran al final de este documento.
 
@@ -296,7 +296,7 @@ El registro anterior de #49 corresponde a aquella entrega. En F3 se ejecutan
 los componentes de los módulos ya integrados contra Django/PostgreSQL real,
 sin trasladar lógica de dominio a Modal/FormModal ni migrar formularios de fase 1.
 
-`verificar-integracion.mjs` conserva las regresiones de fase 1 y abre los modales
+`tests/verificar-integracion.mjs` conserva las regresiones de fase 1 y abre los modales
 de categorías, productos, entradas, salidas y ajustes. Comprueba validación
 visible con entradas conservadas, cierre tras éxito, busy, dos submit síncronos,
 Escape bloqueado durante la espera y limpieza al desmontar por negocio/sesión.

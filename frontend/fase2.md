@@ -161,7 +161,7 @@ npm.cmd run build
 npm.cmd test
 ```
 
-F3 amplía `verificar-integracion.mjs` y la ejecución existente desde backend:
+F3 amplía `tests/verificar-integracion.mjs` y la ejecución existente desde backend:
 
 ```powershell
 .\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend
