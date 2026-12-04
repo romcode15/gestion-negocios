@@ -75,6 +75,9 @@ try {
     espia.posts.push(structuredClone(options.body))
     if (espia.modo === 'red-antes') throw new ApiException('network_error', 'No se pudo conectar.', {}, 0)
     if (espia.modo === 'csrf') throw new ApiException('csrf_failed', 'CSRF.', {}, 403)
+    if (espia.modo === 'error-linea') throw new ApiException('validation_error', 'Revisa las líneas.', {
+      'detalles.0.cantidad': ['Cantidad rechazada por el servidor.'],
+    }, 400)
     if (espia.modo === 'lento') await pause(80)
     const respuesta = await original(options)
     if (espia.modo === 'perdida') throw new ApiException('network_error', 'No se pudo conectar.', {}, 0)
@@ -303,6 +306,37 @@ try {
   assert.ok(!texto(RES).includes('Venta confirmada'), 'No afirma una nueva confirmación.')
   assert.equal(ctl.draft.lineas.length, 0)
   console.log('OK F6 venta anulada: se muestra anulada sin afirmar una confirmación nueva.')
+
+  // El reintento conserva el cuerpo original aunque cambie el orden visible.
+  await preparar()
+  const [ordenA, ordenB] = await productos(2)
+  await agregar(ordenA, '1'); await agregar(ordenB, '1')
+  espia.modo = 'error-linea'
+  await confirmar()
+  await act(async () => ctl.quitar(ordenA.id))
+  await agregar(ordenA, '1')
+  assert.deepEqual(ctl.draft.lineas.map((l) => l.producto.id), [ordenB.id, ordenA.id])
+  await reintentar()
+  assert.deepEqual(espia.posts[1], espia.posts[0], 'El cuerpo congelado se conserva exactamente.')
+  assert.ok(texto('[aria-label="Errores por producto"]').includes(ordenA.nombre + ': Cantidad rechazada'))
+  assert.ok(!texto('[aria-label="Errores por producto"]').includes(ordenB.nombre + ': Cantidad rechazada'))
+  console.log('OK revisión: errores de reintento asociados al cuerpo enviado, aunque el carrito esté reordenado.')
+
+  // Retirar el producto cuyo precio cambió permite confirmar el resto revisado.
+  await preparar()
+  const [retirado, conservado] = await productos(2)
+  const precioAnterior = retirado.precio_venta === '0.50' ? '0.60' : '0.50'
+  await agregar({ ...retirado, precio_venta: precioAnterior }, '1')
+  await agregar(conservado, '1')
+  await confirmar(); await click(boton('Revisar precios'))
+  assert.ok(boton('Aceptar precio nuevo'))
+  await act(async () => ctl.quitar(retirado.id)); await flush()
+  assert.equal(boton('Aceptar precio nuevo', false), null)
+  assert.equal(boton('Confirmar venta').disabled, false)
+  await confirmar()
+  assert.ok(document.querySelector(RES))
+  assert.deepEqual(espia.posts.at(-1).detalles.map((l) => l.producto_id), [conservado.id])
+  console.log('OK revisión: quitar una línea en conflicto no bloquea la confirmación de las restantes.')
 
   // 10. Cambio rápido de negocio durante el envío.
   const store = await preparar({ otroNegocio: 2 })

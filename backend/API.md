@@ -68,8 +68,11 @@ permisos, errores, rollback, conciliación y carreras HTTP) y
 decimales y errores). Se conserva B9 en `test_concurrencia_ventas.py` y las
 regresiones de fases 1/2. Comandos y preparación en [README](README.md);
 dependencias integradas y límites del cierre en [guía backend](fase3.md#9-cierre-backend--b3-88).
-Henry/F3 (#97) debe comprobar formularios de ventas por HTTP y revisión visual
-después de integrar B3. Las pruebas backend no sustituyen ese cierre frontend.
+Henry/F3 (#97) integró los formularios de ventas por HTTP mediante PR #115.
+`--integracion-frontend` ejecuta también `frontend/tests/verificar-ventas-integracion.mjs`
+y concilia ventas/anulaciones, snapshots, saldos, versiones y vínculos desde
+otro proceso PostgreSQL. Registro de revisión posterior y navegador:
+[componentes frontend](../frontend/COMPONENTES.md#revisión-integrada-de-fase-3-116).
 
 ## Servicio de confirmación · Issue #81
 

@@ -1,6 +1,6 @@
 # Frontend · Gestión de Negocios
 
-Aplicación de fase 1 con React, TypeScript y Vite: inicio y cierre de sesión, selección de negocio, usuarios y negocios de plataforma, roles, permisos y membresías.
+Aplicación de fases 1–3 con React, TypeScript y Vite: acceso y administración de negocios, catálogo, inventario, ventas, carrito, consultas y anulación total. Las pantallas utilizan las mismas funciones de API en modo simulado o HTTP.
 
 ## Preparar el entorno
 
@@ -106,11 +106,26 @@ administradores predefinidos; los roles personalizados conservan sus permisos.
 Las opciones de categorías requieren crear/editar producto y las de productos
 algún permiso de escritura de inventario, sin exigir los listados generales.
 
+### Ventas conectadas de fase 3 (#97)
+
+La integración HTTP de ventas está implementada en
+`tests/verificar-ventas-integracion.mjs`, ejecutada por el mismo comando
+PostgreSQL de arriba junto con las fases 1/2. Recorre búsqueda → carrito →
+confirmación → listado/detalle → movimientos → anulación y stock restituido,
+con roles mínimos separados, CSRF, inactivos, conflictos, reintentos después
+de un commit sin respuesta y cambios de negocio/sesión. Otro proceso concilia
+lo guardado: seis ventas, cinco anulaciones y trece vínculos en ese escenario.
+
+La opción `--revision-visual` mantiene Vite/Django y PostgreSQL temporales para
+comprobar pantallas en navegador después del flujo automático. Las pruebas
+DOM y la revisión visual son evidencias diferentes. Registro de revisión:
+[COMPONENTES.md](COMPONENTES.md#revisión-integrada-de-fase-3-116).
+
 ## Documentación y trabajo en equipo
 
 - [Fase 1](fase1.md): contrato y criterios.
 - [Fase 2](fase2.md): módulos, componentes y modales; leer también el [contrato común](../fase2.md).
-- [Fase 3](fase3.md): trabajo pendiente de ventas, carrito, anulación y cierre HTTP; [contrato común](../fase3.md).
+- [Fase 3](fase3.md): ventas, carrito, anulación, cierre HTTP y revisión integrada; [contrato común](../fase3.md).
 - [Estructura](ESTRUCTURA.md): módulos y responsabilidades.
 - [API](API.md): firmas, simulación y transporte HTTP.
 - [Componentes](COMPONENTES.md): interfaces compartidas.

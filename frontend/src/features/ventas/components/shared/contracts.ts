@@ -6,6 +6,7 @@ import type { ProductoVentaDraft, VentaDraft, VentaDraftActions } from '../../dr
 export interface SelectorProductosVentaProps {
   onAgregar: VentaDraftActions['agregar']
   busy?: boolean
+  productosEnCarrito?: readonly number[]
 }
 export interface CarritoVentaProps {
   draft: VentaDraft
