@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/Button'
 import { TextField } from '../../../components/ui/TextField'
 import { DetalleVentaPanel } from '../components/consulta/DetalleVentaPanel'
 import { ListaVentas } from '../components/consulta/ListaVentas'
-import { PiezaVentaPendiente } from '../components/shared/PiezaVentaPendiente'
+import { AnularVentaModal } from '../components/consulta/AnularVentaModal'
 import type { VentaDetalle, VentaResumen } from '../types'
 
 // Kelvin es dueño de esta página desde F7. Contratos: shared/contracts.ts.
@@ -25,6 +25,7 @@ export function VentasPage() {
   const [idTexto, setIdTexto] = useState('')
   const [erroresId, setErroresId] = useState<string[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
+  const [mensaje, setMensaje] = useState('')
 
   const contexto = revision + ':' + negocioId + ':' + (sesion?.usuario.id ?? '')
   const contextoAnterior = useRef(contexto)
@@ -38,6 +39,7 @@ export function VentasPage() {
     setIdTexto('')
     setErroresId([])
     setRefreshKey(0)
+    setMensaje('')
   }, [contexto])
 
   function abrirPorId(evento: FormEvent<HTMLFormElement>) {
@@ -74,6 +76,7 @@ export function VentasPage() {
 
   return <section>
     <PageHeading title="Ventas" description="Consulta, detalle y anulación de ventas del negocio activo." />
+    {mensaje && <p role="status">{mensaje}</p>}
     {!puedeListar && <p role="note">{puedeAbrirPorId
       ? 'No tienes permiso para listar ventas. Puedes abrir una venta por su ID conocido.'
       : 'No tienes permiso para listar ventas.'}</p>}
@@ -104,11 +107,17 @@ export function VentasPage() {
       onSolicitarAnulacion={setSolicitudAnulacion}
       onCerrar={cerrarDetalle}
     />}
-    {solicitudAnulacion && <p role="note">
-      Anulación solicitada para la venta #{solicitudAnulacion.id}; F9 abrirá el único formulario.
-    </p>}
-    {/* F9: AnularVentaModal con onAnulada={() => setRefreshKey((valor) => valor + 1)}
-        refresca detalle, vínculos y listado sin borrar los filtros aplicados. */}
-    <PiezaVentaPendiente titulo="Anulación total" issue={96} />
+    {solicitudAnulacion && puedeAnular && <AnularVentaModal key={contexto + ':' + solicitudAnulacion.id}
+      venta={solicitudAnulacion} onClose={() => setSolicitudAnulacion(null)}
+      onAnulada={(venta) => {
+        setDetalle(venta); setSolicitudAnulacion(null)
+        setMensaje(`Venta #${venta.id}: ${venta.estado}. Motivo: ${venta.anulacion?.motivo ?? ''}`)
+        setRefreshKey((valor) => valor + 1)
+      }}
+      onActualizada={(venta) => {
+        setDetalle(venta); setSolicitudAnulacion(null)
+        setMensaje(`Estado consultado de venta #${venta.id}: ${venta.estado}.`)
+        setRefreshKey((valor) => valor + 1)
+      }} />}
   </section>
 }

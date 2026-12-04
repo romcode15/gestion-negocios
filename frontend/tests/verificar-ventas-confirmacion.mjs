@@ -59,7 +59,7 @@ try {
   console.log('OK errores: detalles.N.campo llega a la fila correcta del snapshot.')
 
   // --- Verificación estructural de los componentes ---
-  const leer = (ruta) => readFile(new URL('./src/features/ventas/components/nueva/' + ruta, import.meta.url), 'utf8')
+  const leer = (ruta) => readFile(new URL('../src/features/ventas/components/nueva/' + ruta, import.meta.url), 'utf8')
   const confirmar = await leer('ConfirmarVenta.tsx')
   const resultado = await leer('ResultadoVenta.tsx')
   assert.match(confirmar, /registrarVenta\(/, 'Confirma mediante registrarVenta.')

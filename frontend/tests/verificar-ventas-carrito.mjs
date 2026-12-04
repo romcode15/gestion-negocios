@@ -151,7 +151,7 @@ try {
   const vacioB = draftVacio()
   assert.deepEqual(vacioA, { lineas: [], observaciones: '' })
   assert.notEqual(vacioA, vacioB, 'Cada borrador vacío es un objeto nuevo.')
-  const fuente = await readFile(new URL('./src/features/ventas/draft/VentaDraftProvider.tsx', import.meta.url), 'utf8')
+  const fuente = await readFile(new URL('../src/features/ventas/draft/VentaDraftProvider.tsx', import.meta.url), 'utf8')
   assert.match(fuente, /key=\{[^}]*usuario\.id[^}]*negocioId[^}]*revision[^}]*\}/,
     'El borrador debe reiniciarse al cambiar usuario, negocio o sesión.')
   console.log('OK limpieza: el borrador se reinicia por usuario, negocio y sesión (verificación estructural).')

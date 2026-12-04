@@ -128,12 +128,12 @@ No hay llamadas HTTP en modo mock. sessionStorage conserva únicamente la identi
 Desde frontend:
 
 ```powershell
-node verificar-api.mjs
+node tests/verificar-api.mjs
 npm.cmd run lint
 npm.cmd run build
 ```
 
-verificar-api.mjs ejecuta las funciones públicas con mocks y prueba el transporte HTTP con fetch sustituido. Verifica payloads, 204, cookies, rotación de CSRF, errores, paginación, permisos, contexto, mutaciones, validaciones, altas conjuntas, cancelación y reinicio.
+tests/verificar-api.mjs ejecuta las funciones públicas con mocks y prueba el transporte HTTP con fetch sustituido. Verifica payloads, 204, cookies, rotación de CSRF, errores, paginación, permisos, contexto, mutaciones, validaciones, altas conjuntas, cancelación y reinicio.
 
 `npm test` no necesita Django. Comprueba los formularios con DOM, las reglas del simulador y el transporte HTTP con fetch sustituido. Para comprobar las pantallas con solicitudes reales, ejecutar `tools/verificar_postgres.py --integracion-frontend` desde backend con las dependencias de frontend instaladas. La política completa de contraseñas sigue perteneciendo a Django.
 
@@ -255,11 +255,11 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-`verificar-fase2.mjs` comprueba validaciones, filtros/paginación, decimales,
+`tests/verificar-fase2.mjs` comprueba validaciones, filtros/paginación, decimales,
 permisos mínimos, actor permitido/denegado, negocio ajeno, cancelación,
 idempotencia y conflictos de saldo/versión; compara saldo e historial tras
 errores para detectar cambios parciales. Los permisos nuevos se buscan por
-código, sin fijar sus IDs. `verificar-http-fase2.mjs` sustituye fetch para
+código, sin fijar sus IDs. `tests/verificar-http-fase2.mjs` sustituye fetch para
 comprobar rutas, query strings, payloads, signal, CSRF y ausencia de reintentos.
 `npm.cmd test` incluye ambas pruebas y las regresiones de fase 1.
 La integración real se verifica por separado mediante F3, descrita a continuación;
@@ -280,7 +280,7 @@ Desde `backend`, con Python/dependencias y PostgreSQL instalados:
 
 El comando crea un clúster y una base temporales, aplica migraciones y ejecuta
 la suite backend. Después prepara una cuenta temporal de plataforma y arranca
-Django y Vite en puertos libres. `verificar-integracion.mjs` renderiza la
+Django y Vite en puertos libres. `tests/verificar-integracion.mjs` renderiza la
 aplicación React en jsdom en modo HTTP. Su adaptador de fetch reenvía las
 solicitudes por el proxy real de Vite y conserva cookies y Origin; los cuerpos,
 estados y errores proceden de Django, sin respuestas de API inventadas.
@@ -452,7 +452,7 @@ npm.cmd run build
 npm.cmd test
 ```
 
-`verificar-ventas-api.mjs` comprueba mock y HTTP con fetch sustituido: siete rutas,
+`tests/verificar-ventas-api.mjs` comprueba mock y HTTP con fetch sustituido: siete rutas,
 query strings, payloads, cookies/CSRF/204, señales y errores 400/403/404/409 sin
 retry automático. Incluye HALF_UP/límites, reintentos reordenados, actor/tenant,
 permiso mínimo/denegado/revocado, precio cambiado, inactivos, segunda línea

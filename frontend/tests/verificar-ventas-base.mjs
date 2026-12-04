@@ -213,9 +213,8 @@ try {
       await act(async () => { await store.restaurar(); navegar(entry.path) })
       await render(h(Harness, null, h(AppRoutes)))
       const texto = document.querySelector('#root').textContent
-      // F7 sustituye el placeholder del listado por filtros y consulta real;
-      // F8/F9 siguen pendientes y no abren diálogos por sí solos.
-      if (id !== 'nueva-venta') assert.match(texto, /Pendiente de implementación/)
+      // Los módulos funcionales no abren diálogos sin selección/acción explícita.
+      if (id !== 'nueva-venta') assert.match(texto, /Ventas/)
       assert.equal(document.querySelector('[role="dialog"]'), null)
       if (id === 'nueva-venta') {
         // El selector de productos aporta su propio formulario de busqueda; no debe haber otros.

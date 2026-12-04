@@ -211,11 +211,13 @@ try {
     assert.equal(boton('Solicitar anulación', false) !== null, permiso === 'anular_venta')
     if (permiso === 'anular_venta') {
       await click(boton('Solicitar anulación'))
-      assert.equal(document.querySelector('[role="dialog"]'), null, 'F8 no anida ni abre el modal de F9.')
-      assert.match(textoDetalle(), /Anulación solicitada para la venta #1/)
+      assert.equal(document.querySelectorAll('[role="dialog"]').length, 1, 'F9 abre un único diálogo desde el panel.')
+      assert.equal(regionDetalle(1).querySelector('[role="dialog"]'), null, 'El diálogo no se anida en el panel.')
+      assert.match(document.querySelector('[role="dialog"]').textContent, /Anular venta #1/)
+      await click(boton('Cancelar'))
     }
   }
-  console.log('OK F8 permisos: registrar/anular por ID, sin listado y controles de F9 sin modal.')
+  console.log('OK F8 permisos: registrar/anular por ID, sin listado y un único modal F9 fuera del panel.')
 
   // 3. Un registrador sin listado tampoco necesita listar_movimientos ni catálogo.
   await preparar({ permisos: ['registrar_venta'] })

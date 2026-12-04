@@ -12,7 +12,7 @@ function ContenidoNuevaVenta() {
   const { draft, busy, agregar, cambiarCantidad, quitar, vaciar, cambiarObservaciones, revisarProducto, iniciarEnvio, terminarEnvio } = useVentaDraft()
   return <section>
     <PageHeading title="Nueva venta" description="Prepara una venta en el contexto del negocio activo." />
-    <p role="note">Carrito local: no reserva existencias. Selector, edición y confirmación pendientes de F4–F6.</p>
+    <p role="note">Carrito local: no reserva existencias. El precio y el saldo se validan al confirmar.</p>
     <SelectorProductosVenta onAgregar={agregar} busy={busy} />
     <CarritoVenta draft={draft} onCambiarCantidad={cambiarCantidad} onQuitar={quitar} onVaciar={vaciar} busy={busy} />
     <ConfirmarVenta draft={draft} busy={busy} onCambiarObservaciones={cambiarObservaciones}
