@@ -166,6 +166,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Sin MEDIA_URL público; los archivos requieren una vista con sesión/permisos.
+DJANGO_PRIVATE_MEDIA_ROOT = Path(os.environ.get('DJANGO_PRIVATE_MEDIA_ROOT') or BASE_DIR / 'private_media')
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 

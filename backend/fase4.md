@@ -2,7 +2,7 @@
 
 ## Estado y referencias
 
-Esta guía implementa documentalmente B1 (#120). Las clases, módulos y firmas **nuevos** de abajo son el contrato que debe publicar B2 (#121), no importaciones ya disponibles. Las API funcionales siguen siendo las fases 1–3. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
+La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las API funcionales siguen siendo las fases 1–3: las rutas nuevas de configuración, catálogo ampliado y lotes se implementan en #124 y siguientes. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
 
 Leer [README](README.md), [API](API.md), [modelo vigente](MODELOS.md), [seeder](SEED_DESARROLLO.md) y [flujo GitHub](../guiagithub.md). PR hacia `dev`; una rama por issue. La revisión/integración del contrato precede a la rama B2.
 
@@ -17,6 +17,8 @@ Leer [README](README.md), [API](API.md), [modelo vigente](MODELOS.md), [seeder](
 #124 y #128 comienzan cuando #121 esté integrado y verificado. #129 también espera productos/presentaciones #125. #122 espera la transición/FEFO #130. El cierre #123 habilita el frontend. No modificar modelos o migraciones compartidas en paralelo: coordinar con Romel y agregar una migración nueva si hace falta.
 
 ## Modelos que prepara B2
+
+Implementados en #121. Los modelos nuevos se reexportan desde `catalogo.models` e `inventario.models`; la validación de relaciones y snapshots funciona al guardar. Sumas globales, autorización de operaciones y APIs corresponden a los servicios de los siguientes issues.
 
 Mantener `ModeloDeNegocio`, `ModeloValidado`, `PROTECT`, validación al guardar y modelos históricos inmutables existentes. No mover todos los modelos actuales a otra carpeta. Los modelos nuevos pueden definirse en módulos y reexportarse desde `models.py` si su tamaño lo justifica, conservando imports públicos y app labels.
 
@@ -54,11 +56,11 @@ La DB garantiza unicidad, no negativos, checks locales y FK. La igualdad entre s
 5. Las columnas históricas nuevas quedan null (salvo version_contrato=1), sin actualizar importes, unidades, huellas o movimientos. El adaptador de lectura expone identidad factor 1 para legados.
 6. Probar upgrade desde el conjunto de migraciones F3 con v1 cargado usando MigrationExecutor; usar apps históricas dentro de migraciones, no imports de modelos de ejecución.
 
-El número de permisos de administrador pasa de 19 a 28 cuando se implemente B2. Actualizar pruebas que fijan ese catálogo esperado, manteniendo explícitamente que los roles mínimos personalizados reciben cero permisos adicionales. Si se necesita revertir una migración poblada, debe rechazar una reversión destructiva o documentar sus condiciones; no hacer un reverse que borre roles o histórico ajeno.
+El número de permisos de administrador pasa de 19 a 28 con B2. Las pruebas de catálogo se actualizan manteniendo explícitamente que los roles mínimos personalizados reciben cero permisos adicionales. Las migraciones nuevas rechazan retirar tablas/columnas F4 con datos ampliados o configuración modificada; no borran permisos ya delegados al retroceder código. Con solo defaults/datos F3 admiten una reversión de esquema para verificar el upgrade, preservando el dataset previo.
 
 ## Primitivas públicas de B2
 
-Estas firmas se implementan en #121; las APIs no deben importar helpers privados de otros módulos.
+Firmas disponibles en #121; las APIs no deben importar helpers privados de otros módulos.
 
 ```python
 # catalogo/unidades.py
@@ -100,6 +102,8 @@ Los selectores de opciones operativas validan el permiso de la acción, no reuti
 
 `bloquear_saldos_lote` devuelve un dict lote_id → SaldoLote; consulta por negocio/producto y bloquea IDs ascendentes después de Existencia. `disponibilidad_por_lotes` devuelve cantidades Decimal `{fisica,vendible,no_vendible}`; no escribe ni bloquea para una lectura de opciones. `planificar_fefo` se llama después de bloquear los candidatos y devuelve lista ordenada `{lote_id,cantidad}` con Decimal positivo en base; insuficiencia genera validación por cantidad y ninguna escritura. La confirmación comprueba disponibilidad de nuevo dentro de su transacción: lo mostrado antes en un selector no reserva stock.
 
+Orden de creación dentro de las futuras transacciones: una transición activa primero la política del producto mientras aún no hay lotes/registro de transición y luego crea su auditoría, lotes y asignaciones; todo revierte junto ante fallo. Una devolución de venta crea movimiento total y vínculo de anulación antes de guardar las asignaciones que referencian una salida conocida. Estas validaciones impiden modificar después una política trazada o vincular una devolución a otro detalle. Los flujos F4 solo quedan operativos cuando sus servicios estén implementados; la base B2 no habilita esas operaciones por crear sus modelos.
+
 ## Venta y anulación · #122
 
 Conservar imports `ventas.services.confirmacion.confirmar_venta` y `ventas.services.anulacion.anular_venta`. Ampliaciones:
@@ -119,6 +123,8 @@ Idempotencia reconoce solo la constraint que representa la colisión esperada; n
 
 B2 prepara `catalogo/almacenamiento.py`: storage sin URL pública, raíz configurable por `DJANGO_PRIVATE_MEDIA_ROOT`, fuera de rutas estáticas públicas; desarrollo puede usar `backend/private_media/`, excluido de Git. El .env.example documenta la variable sin datos reales. B7 agrega validadores de contenido y dependencias necesarias, límites y limpieza de huérfanos; B2 no afirma haber validado uploads que aún no existen.
 
+`AlmacenamientoPrivado` resuelve la raíz al usarlo, incluido el storage del FileField, para que los tests puedan sustituirla mediante override_settings. Su método url() no está disponible. `ruta_archivo_producto` genera una clave aleatoria que no usa el nombre aportado por el cliente.
+
 El modelo guarda una clave interna generada por servidor, nunca una ruta aportada por cliente. Descarga con FileResponse/autorización y cabeceras del contrato; ni `MEDIA_URL` ni Vite sirven los archivos directamente. Pruebas usan almacenamiento temporal propio, no archivos de la base local.
 
 Limpieza B7: modo de inspección predeterminado y confirmación explícita para ejecutar; antigüedad mínima de 24 horas, revalidación de referencias y ruta absoluta contenida en las carpetas privadas gestionadas. No eliminar archivos de otras aplicaciones, registros activos o claves cuyo commit esté todavía incierto. Capturar la compensación en los tests de fallo; no prometer atomicidad de filesystem y DB.
@@ -126,6 +132,14 @@ Limpieza B7: modo de inspección predeterminado y confirmación explícita para 
 ## Datos de desarrollo y pruebas
 
 Los cuatro pasos, IDs y opción futura de ampliación están definidos en el contrato común. B2 prepara `desarrollo/ampliaciones/` y `aplicar_paso` sin ejecutar pasos incompletos ni cambiar v1. `aplicar_paso(clave, *, dependencias, ejecutar)` serializa cargas, comprueba manifiestos y ejecuta una transacción por paso; el callback usa servicios y devuelve IDs/fecha_base. Claves únicas versionadas; `CargaDesarrollo.version` sigue 1 en cada manifiesto.
+
+El callback devuelve exclusivamente `fecha_base` ISO y `referencias`, dict de etiqueta `app.Model` a lista de IDs positivos únicos. Ejemplo de metadatos de un paso (no datos para una pantalla):
+
+```json
+{"fecha_base":"2026-12-04","referencias":{"catalogo.Marca":[42]}}
+```
+
+El helper exige la clave v1 entre las dependencias, comprueba que sus registros y los pasos anteriores existan y rechaza metadatos extra donde podrían terminar credenciales. No registra automáticamente callbacks de B5/B6/B7/B12 ni agrega todavía la opción --ampliar-fase4.
 
 Cada ampliación se apoya en los IDs originales, no en que el negocio se llame igual después de editarlo. Si una precondición no se cumple, devolver CommandError con explicación y rollback del paso. Preservar pasos ya completados; reanudar el faltante sin restaurar credenciales/configuración. El manifiesto v1 y su modo sin ampliación conservan su contrato público.
 
@@ -147,6 +161,9 @@ Desde backend, con dependencias locales instaladas:
 ```powershell
 # Base real ya disponible, sin activar funcionalidades todavía pendientes.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo --seed-desarrollo
+
+# Base B2: conversiones/modelos, locks reales, pasos versionados y upgrade F3/v1.
+.\.venv\Scripts\python.exe tools/verificar_postgres.py tests.test_base_fase4 tests.test_concurrencia_base_fase4 tests.test_pasos_desarrollo tests.integration.test_migracion_fase4
 
 # Cuando se implementen las respectivas pruebas, usar sus etiquetas o toda la suite.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo

@@ -7,6 +7,8 @@ from django.db.models.functions import Floor
 
 from accesos.models import Membresia
 from catalogo.models import ModeloDeNegocio, PATRON_SKU, Producto, tiene_fraccion
+from catalogo.unidades import CODIGOS_UNIDAD
+from catalogo.validacion import relacion_del_negocio
 from inventario.models import MovimientoInventario
 
 from .decimales import calcular_subtotal
@@ -48,6 +50,7 @@ class Venta(ModeloDeNegocio):
     clave_operacion = models.UUIDField()
     huella_solicitud = models.CharField(max_length=64, editable=False, validators=[RegexValidator(HUELLA_VALIDA)])
     creado_en = models.DateTimeField(auto_now_add=True)
+    version_contrato = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
         ordering = ["-creado_en", "-id"]
@@ -56,6 +59,7 @@ class Venta(ModeloDeNegocio):
             models.CheckConstraint(condition=Q(estado__in=["confirmada", "anulada"]), name="venta_estado_valido"),
             models.CheckConstraint(condition=Q(total__gte=0), name="venta_total_no_negativo"),
             models.CheckConstraint(condition=Q(huella_solicitud__regex=HUELLA_VALIDA), name="venta_huella_valida"),
+            models.CheckConstraint(condition=Q(version_contrato__in=[1, 2]), name="venta_version_contrato_valida"),
         ]
 
     def clean_fields(self, exclude=None):
@@ -71,7 +75,7 @@ class Venta(ModeloDeNegocio):
             if self.estado != self.Estado.CONFIRMADA:
                 raise ValidationError({"estado": "Una venta nueva debe nacer confirmada."})
             return
-        campos = ("negocio_id", "vendedor_id", "observaciones", "total", "clave_operacion", "huella_solicitud", "creado_en")
+        campos = ("negocio_id", "vendedor_id", "observaciones", "total", "clave_operacion", "huella_solicitud", "creado_en", "version_contrato")
         if any(getattr(self, campo) != anterior[campo] for campo in campos):
             raise ValidationError("El encabezado de una venta confirmada es inmutable.")
         if self.estado != anterior["estado"]:
@@ -96,6 +100,11 @@ class DetalleVenta(HistoricoInmutable):
     cantidad = models.DecimalField(max_digits=14, decimal_places=3)
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=2)
     subtotal = models.DecimalField(max_digits=14, decimal_places=2)
+    presentacion = models.ForeignKey("catalogo.Presentacion", null=True, blank=True, on_delete=models.PROTECT, related_name="detalles_venta")
+    presentacion_nombre = models.CharField(max_length=100, null=True, blank=True)
+    cantidad_base = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
+    factor_conversion = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    origen_stock = models.CharField(max_length=10, choices=[("sin_lotes", "Sin lotes"), ("con_lotes", "Con lotes")], null=True, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -104,9 +113,14 @@ class DetalleVenta(HistoricoInmutable):
             models.CheckConstraint(condition=Q(cantidad__gt=0), name="detalle_venta_cantidad_positiva"),
             models.CheckConstraint(condition=Q(precio_unitario__gte=0), name="detalle_venta_precio_no_negativo"),
             models.CheckConstraint(condition=Q(subtotal__gte=0), name="detalle_venta_subtotal_no_negativo"),
-            models.CheckConstraint(condition=Q(unidad__in=["unidad", "kg", "litro"]), name="detalle_venta_unidad_valida"),
+            models.CheckConstraint(condition=Q(unidad__in=CODIGOS_UNIDAD), name="detalle_venta_unidad_valida"),
             models.CheckConstraint(condition=Q(sku__regex=PATRON_SKU), name="detalle_venta_sku_valido"),
-            models.CheckConstraint(condition=~Q(unidad="unidad") | Q(cantidad=Floor("cantidad")), name="detalle_venta_unidades_enteras"),
+            models.CheckConstraint(condition=~Q(unidad="unidad") | Q(cantidad_base__isnull=True, cantidad=Floor("cantidad")) | Q(cantidad_base__isnull=False, cantidad_base=Floor("cantidad_base")), name="detalle_venta_unidades_enteras"),
+            models.CheckConstraint(condition=(
+                Q(cantidad_base__isnull=True, factor_conversion__isnull=True, origen_stock__isnull=True, presentacion__isnull=True, presentacion_nombre__isnull=True)
+                | (Q(cantidad_base__isnull=False, factor_conversion__isnull=False, origen_stock__isnull=False, origen_stock__in=["sin_lotes", "con_lotes"], cantidad_base__gt=0, factor_conversion__gt=0)
+                   & Q(cantidad_base=F("cantidad") * F("factor_conversion")))
+            ), name="detalle_base_factor_concilian"),
             models.CheckConstraint(condition=Q(subtotal=models.Func(
                 F("cantidad") * F("precio_unitario"), 2, function="ROUND",
                 output_field=models.DecimalField(max_digits=14, decimal_places=2),
@@ -131,8 +145,14 @@ class DetalleVenta(HistoricoInmutable):
             errores["venta"] = "No se agregan líneas a una venta anulada."
         if producto and (producto["negocio_id"] != self.negocio_id or producto["unidad"] != self.unidad):
             errores["producto"] = "El producto debe pertenecer al negocio y conservar la unidad del snapshot."
-        if self.unidad == Producto.Unidad.UNIDAD and tiene_fraccion(self.cantidad):
-            errores["cantidad"] = "La cantidad debe ser entera para productos por unidad."
+        if self.unidad == Producto.Unidad.UNIDAD and tiene_fraccion(self.cantidad_base_efectiva):
+            errores["cantidad"] = "La cantidad base debe ser entera para productos por unidad."
+        from catalogo.models import Presentacion
+        presentacion = relacion_del_negocio(self, Presentacion, "presentacion", producto_id=self.producto_id)
+        if presentacion and (self.factor_conversion != presentacion["factor"] or not self.presentacion_nombre):
+            errores["presentacion"] = "Completa el factor y nombre de la presentación utilizada."
+        if self.cantidad_base is not None and not presentacion and (self.factor_conversion != 1 or self.presentacion_nombre is not None):
+            errores["factor_conversion"] = "Una venta en unidad base usa factor uno sin nombre de presentación."
         try:
             esperado = calcular_subtotal(self.cantidad, self.precio_unitario)
         except ValidationError as error:
@@ -143,6 +163,15 @@ class DetalleVenta(HistoricoInmutable):
         if errores:
             raise ValidationError(errores)
 
+    @property
+    def cantidad_base_efectiva(self):
+        return self.cantidad if self.cantidad_base is None else self.cantidad_base
+
+    @property
+    def factor_efectivo(self):
+        from decimal import Decimal
+        return Decimal("1.000000") if self.factor_conversion is None else self.factor_conversion
+
 
 class AnulacionVenta(HistoricoInmutable):
     negocio = models.ForeignKey("negocios.Negocio", on_delete=models.PROTECT, related_name="anulaciones_venta")
@@ -152,6 +181,7 @@ class AnulacionVenta(HistoricoInmutable):
     clave_operacion = models.UUIDField()
     huella_solicitud = models.CharField(max_length=64, editable=False, validators=[RegexValidator(HUELLA_VALIDA)])
     creado_en = models.DateTimeField(auto_now_add=True)
+    version_contrato = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
         ordering = ["id"]
@@ -159,6 +189,7 @@ class AnulacionVenta(HistoricoInmutable):
             models.UniqueConstraint(fields=["negocio", "clave_operacion"], name="anulacion_clave_unica_por_negocio"),
             models.CheckConstraint(condition=Q(huella_solicitud__regex=HUELLA_VALIDA), name="anulacion_huella_valida"),
             models.CheckConstraint(condition=~Q(motivo=""), name="anulacion_motivo_no_vacio"),
+            models.CheckConstraint(condition=Q(version_contrato__in=[1, 2]), name="anulacion_version_contrato_valida"),
         ]
 
     def clean_fields(self, exclude=None):
@@ -195,7 +226,7 @@ class VinculoMovimientoVenta(HistoricoInmutable):
 
     def clean(self):
         super().clean()
-        detalle = DetalleVenta.objects.filter(pk=self.detalle_id).values("negocio_id", "producto_id", "cantidad", "venta_id", "venta__vendedor_id").first()
+        detalle = DetalleVenta.objects.filter(pk=self.detalle_id).values("negocio_id", "producto_id", "cantidad", "cantidad_base", "venta_id", "venta__vendedor_id").first()
         movimiento = MovimientoInventario.objects.filter(pk=self.movimiento_id).values("negocio_id", "producto_id", "tipo", "cantidad", "usuario_id").first()
         if detalle and detalle["negocio_id"] != self.negocio_id:
             raise ValidationError({"detalle": "El detalle debe pertenecer al mismo negocio."})
@@ -203,7 +234,8 @@ class VinculoMovimientoVenta(HistoricoInmutable):
             raise ValidationError({"movimiento": "El movimiento debe pertenecer al mismo negocio."})
         if detalle and movimiento:
             tipo = "salida" if self.operacion == self.Operacion.VENTA else "entrada"
-            delta = -detalle["cantidad"] if self.operacion == self.Operacion.VENTA else detalle["cantidad"]
+            base = detalle["cantidad"] if detalle["cantidad_base"] is None else detalle["cantidad_base"]
+            delta = -base if self.operacion == self.Operacion.VENTA else base
             if (movimiento["producto_id"], movimiento["tipo"], movimiento["cantidad"]) != (detalle["producto_id"], tipo, delta):
                 raise ValidationError({"movimiento": "El producto, tipo y delta deben coincidir con el detalle y la operación."})
             actor = detalle["venta__vendedor_id"]
