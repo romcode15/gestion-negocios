@@ -283,7 +283,7 @@ try {
   assert.equal((await movimientos.listarMovimientos(1)).count, movimientosIniciales + 1)
   console.log('OK F7 reintento manual: una sola operación, misma clave y sin duplicado.')
 
-  // 6. Conflicto: mensaje visible, datos conservados y reenvío manual explícito.
+  // 6. Conflicto: mensaje visible, datos conservados y recarga explícita antes de reenviar.
   await preparar({ permisos: ['registrar_entrada'] })
   dialog = await abrir('Entrada')
   await change(campo('producto_id'), '1')
@@ -294,12 +294,26 @@ try {
   await submit()
   assert.match(dialog.textContent, /conflict/i)
   assert.match(dialog.textContent, /conservan/)
+  assert.match(dialog.textContent, /actualiza los datos/i)
   assert.ok(dialogo())
+  assert.equal(campo('cantidad').value, '1')
   assert.equal(campo('motivo').value, 'Conflicto de prueba')
-  assert.ok(boton('Reintentar'))
+  assert.equal(boton('Reintentar', false), null, 'Un conflicto no ofrece reenvío ciego.')
+  assert.ok(boton('Actualizar datos'))
   assert.equal(posts().length, 1)
   assert.equal((await existencias.obtenerExistencia(1, 1)).cantidad, saldoConflicto)
-  console.log('OK F7 conflicto: error visible, modal abierto y sin cambios parciales.')
+  const claveConflicto = posts()[0].body.clave_operacion
+  await click(boton('Actualizar datos'))
+  assert.equal(campo('producto_id').value, '1')
+  assert.equal(campo('cantidad').value, '1')
+  assert.equal(campo('motivo').value, 'Conflicto de prueba')
+  await submit()
+  assert.equal(posts().length, 2)
+  assert.notEqual(posts()[1].body.clave_operacion, claveConflicto, 'La nueva entrada usa otra clave.')
+  assert.equal(posts()[1].body.motivo, 'Conflicto de prueba')
+  assert.equal(dialogo(), null)
+  assert.equal((await existencias.obtenerExistencia(1, 1)).cantidad, '6.000')
+  console.log('OK F7 conflicto: error visible, datos conservados, recarga explícita y nueva clave.')
 
   // 7. Cambiar la entrada crea otra operación con otra clave.
   await preparar({ permisos: ['registrar_entrada'] })
