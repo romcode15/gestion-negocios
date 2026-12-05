@@ -24,8 +24,9 @@ Al actualizar una base de fase 1, `migrate` aplica la migración nueva de permis
 La base de fase 3 agrega `ventas.0001_initial` y
 `accesos.0003_permisos_fase3`. El mismo `migrate` crea las tablas de venta,
 detalle, anulación y vínculos y prepara `registrar_venta`, `listar_ventas` y
-`anular_venta`: 19 permisos de negocio en los administradores predefinidos,
-existentes y nuevos. Conserva roles personalizados y permisos de plataforma.
+`anular_venta`: ese incremento completa 19 permisos de negocio en los administradores
+predefinidos. La base F4 agrega los nueve siguientes, como se explica más abajo.
+Conserva roles personalizados y permisos de plataforma.
 No asumir IDs fijos del catálogo de permisos ni usar las cuentas mock en Django.
 Las siete operaciones de ventas están implementadas y aparecen en Swagger.
 
@@ -41,6 +42,14 @@ PostgreSQL temporal:
 
 POST `ventas/` responde 201 al confirmar o repetir una venta autorizada.
 POST `ventas/{venta_id}/anulacion/` responde 200 al anular o repetir su anulación.
+
+## Base técnica de fase 4 · #121
+
+Después de actualizar `dev`, ejecutar el mismo `manage.py migrate` del inicio. Las migraciones `catalogo.0002_base_fase4`, `catalogo.0003_configuracion_inicial`, `inventario.0002_base_fase4`, `ventas.0002_base_fase4` y `accesos.0004_permisos_fase4` agregan configuración básica, catálogos opcionales, presentaciones/archivos privados, lotes y snapshots sin reemplazar datos existentes. Los administradores predefinidos reciben **28 permisos**; los roles personalizados del seeder mantienen sus permisos mínimos.
+
+Las capacidades empiezan deshabilitadas y los productos/ventas anteriores conservan unidades, cantidades, precios, huellas e historial. Esta base publica modelos y primitivas internas; las APIs nuevas se implementan en #124 y siguientes, no aparecen todavía como endpoints ficticios en Swagger. Imports, firmas, propiedad y pruebas: [guía backend F4](fase4.md).
+
+El almacenamiento privado usa `backend/private_media/`, excluido de Git, o una ruta absoluta en `DJANGO_PRIVATE_MEDIA_ROOT`. No agregar un servidor público de MEDIA. Los uploads/descargas autenticadas y validación del contenido se implementan en #126. El seeder v1 se conserva; sus pasos futuros usan `desarrollo.ampliaciones.aplicar_paso` y no requieren resetear la base local.
 
 ## Preparar la cuenta inicial
 

@@ -42,6 +42,8 @@ def preparar_administrador_negocio(negocio):
     """Asigna el catálogo vigente de negocio al administrador predefinido."""
     if negocio.pk is None or negocio._state.adding:
         raise ValidationError({"negocio": "El negocio debe estar guardado."})
+    from catalogo.configuracion import preparar_configuracion
+    preparar_configuracion(negocio)
     permisos = _preparar_permisos(PERMISOS_NEGOCIO, Permiso.Ambito.NEGOCIO)
     return _preparar_rol(ADMINISTRADOR_NEGOCIO, negocio, permisos)
 

@@ -10,6 +10,9 @@ PERMISOS_NEGOCIO = (
     "consultar_existencias", "registrar_entrada", "registrar_salida",
     "ajustar_inventario", "listar_movimientos",
     "registrar_venta", "listar_ventas", "anular_venta",
+    "consultar_configuracion_productos", "editar_configuracion_productos",
+    "listar_marcas", "crear_marca", "editar_marca",
+    "listar_fabricantes", "crear_fabricante", "editar_fabricante", "transicionar_lotes",
 )
 SUPERADMINISTRADOR = "Superadministrador"
 ADMINISTRADOR_NEGOCIO = "Administrador de negocio"

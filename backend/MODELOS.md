@@ -2,7 +2,7 @@
 
 ## Ampliación documentada para fase 4 · Issue #120
 
-El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) y la [guía backend](fase4.md#modelos-que-prepara-b2) fijan los modelos y migraciones que debe implementar #121. El esquema de ejecución actual todavía conserva las fases 1–3; publicar el contrato no crea sus tablas.
+El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) y la [guía backend](fase4.md#modelos-que-prepara-b2) fijan los modelos y migraciones implementados por #121. `migrate` incorpora la base F4 conservando las tablas y registros de fases 1–3. Los endpoints nuevos se desarrollan en los siguientes issues.
 
 La ampliación preserva IDs, registros históricos y huellas: las columnas nuevas de snapshots quedan null en filas anteriores. Los lectores adaptan identidad factor 1 sin escribir sobre esas filas. La transición de stock a lotes tiene un registro auditado propio y no agrega cantidad física; las asignaciones de lotes desglosan el movimiento total, sin duplicar el vínculo de venta existente.
 

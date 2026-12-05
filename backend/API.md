@@ -2,7 +2,7 @@
 
 ## Contrato de fase 4 · Issue #120
 
-La [especificación común](../fase4.md#contrato-técnico-b1--versión-1) fija las ampliaciones de configuración, catálogo, archivos privados, lotes y ventas. La [guía backend](fase4.md) define modelos, firmas, migraciones, bloqueo y pruebas. Son contratos para implementar en #121 y siguientes, no endpoints ya publicados: Swagger refleja solo las vistas existentes.
+La [especificación común](../fase4.md#contrato-técnico-b1--versión-1) fija las ampliaciones de configuración, catálogo, archivos privados, lotes y ventas. La [guía backend](fase4.md) describe modelos, firmas, migraciones, bloqueo y pruebas de la base #121. Las APIs nuevas se implementan después de esa base; Swagger refleja solo las vistas existentes.
 
 Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 separa cantidad operativa de venta y cantidad base, desglosa lotes dentro del movimiento ya vinculado y exige asignación verificada para una devolución histórica sin origen conocido. No cambiar esas reglas en un módulo sin actualizar el contrato compartido.
 

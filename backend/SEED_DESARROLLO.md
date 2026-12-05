@@ -106,6 +106,8 @@ El verificador crea y elimina su propia instancia PostgreSQL temporal; no utiliz
 
 El [contrato B1](../fase4.md#puesta-en-marcha-y-ampliación-del-dataset) fija las claves de los cuatro pasos y la distribución futura de 80 lotes (20 tienda, 30 ferretería, 30 farmacia). La [guía backend](fase4.md#datos-de-desarrollo-y-pruebas) define su preparación por #121 e implementación posterior. La opción `--ampliar-fase4` pertenece a #131 y todavía no está disponible; el comando v1 de esta guía sigue siendo el que se ejecuta actualmente.
 
+La base #121 ya prepara configuración para negocios existentes/nuevos y agrega permisos solo a sus administradores predefinidos. No cambia los 200 productos o las 40 ventas iniciales ni activa capacidades. Para las ampliaciones está disponible `aplicar_paso(clave, dependencias=[...], ejecutar=callback)`; el callback debe usar servicios reales y devolver exclusivamente fecha_base y referencias `app.Model` → IDs. Primera carga, replay sin escrituras, dependencia ausente, rollback y concurrencia tienen pruebas propias en `tests.test_pasos_desarrollo`.
+
 1. Leer esta guía y el contrato de fase 4 antes de agregar datos. Reutilizar los tres negocios y los 200 productos; conservar sus IDs y el manifiesto v1.
 2. Registrar las ampliaciones mediante pasos versionados e idempotentes. Coordinar las modificaciones de `desarrollo/services.py` con Romel; preferir módulos de ampliación separados para catálogo e inventario. No cambiar `VERSION` de v1 haciendo que las cargas existentes dejen de funcionar.
 3. Usar servicios de dominio, permisos y transacciones reales. No importar factories de tests, asignar existencias directamente o reemplazar la API por JSON en las pantallas.
