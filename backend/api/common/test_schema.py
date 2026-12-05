@@ -8,6 +8,9 @@ from rest_framework.test import APIClient
 
 from accesos.services import asignar_superadministrador
 
+# Campos opcionales que B6 (#125) agrega a las entradas de producto.
+OPCIONALES_PRODUCTO_F4 = ("marca_id", "fabricante_id", "codigo_barras", "atributos")
+
 
 @override_settings(DEBUG=True)
 class DocumentacionTests(SimpleTestCase):
@@ -41,11 +44,17 @@ class DocumentacionTests(SimpleTestCase):
             "/api/v1/negocios/{negocio_id}/categorias/",
             "/api/v1/negocios/{negocio_id}/categorias/{categoria_id}/",
             "/api/v1/negocios/{negocio_id}/categorias/opciones/",
+            "/api/v1/negocios/{negocio_id}/categorias/{categoria_id}/atributos/",
+            "/api/v1/negocios/{negocio_id}/categorias/{categoria_id}/atributos/opciones/",
+            "/api/v1/negocios/{negocio_id}/categorias/{categoria_id}/atributos/{atributo_id}/",
             "/api/v1/negocios/{negocio_id}/movimientos/",
             "/api/v1/negocios/{negocio_id}/ajustes/",
             "/api/v1/negocios/{negocio_id}/productos/",
             "/api/v1/negocios/{negocio_id}/productos/{producto_id}/",
             "/api/v1/negocios/{negocio_id}/productos/opciones/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/presentaciones/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/presentaciones/opciones/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/presentaciones/{presentacion_id}/",
             "/api/v1/negocios/{negocio_id}/configuracion/productos/",
             "/api/v1/negocios/{negocio_id}/marcas/",
             "/api/v1/negocios/{negocio_id}/marcas/{id}/",
@@ -111,11 +120,14 @@ class DocumentacionTests(SimpleTestCase):
                 "get": ("Categoria", None), "patch": ("Categoria", {"nombre", "descripcion", "activo"}),
             },
             "categorias/opciones/": {"get": ("CategoriaOpcion", None)},
+            # B6 (#125) agrega campos opcionales; las entradas de Fase 2 conservan sus requeridos.
             "productos/": {"get": ("Producto", None), "post": ("Producto", {
                 "categoria_id", "sku", "nombre", "descripcion", "unidad", "precio_venta", "stock_minimo",
+                *OPCIONALES_PRODUCTO_F4, "control_lotes", "control_vencimiento",
             })},
             "productos/{producto_id}/": {"get": ("Producto", None), "patch": ("Producto", {
                 "categoria_id", "sku", "nombre", "descripcion", "unidad", "precio_venta", "stock_minimo", "activo",
+                *OPCIONALES_PRODUCTO_F4, "archivar_atributos_anteriores",
             })},
             "productos/opciones/": {"get": ("ProductoOpcion", None)},
             "existencias/": {"get": ("Existencia", None)},
@@ -144,7 +156,9 @@ class DocumentacionTests(SimpleTestCase):
                     if entrada is not None:
                         body = resolver(operation["requestBody"]["content"]["application/json"]["schema"])
                         self.assertEqual(set(body["properties"]), entrada)
-                        requeridos = entrada - {"descripcion", "stock_minimo"} if metodo == "post" else set()
+                        opcionales = {"descripcion", "stock_minimo", "control_lotes", "control_vencimiento",
+                                      *OPCIONALES_PRODUCTO_F4}
+                        requeridos = entrada - opcionales if metodo == "post" else set()
                         self.assertEqual(set(body.get("required", [])), requeridos)
                         self.assertFalse({"negocio_id", "usuario_id", "saldo_anterior", "saldo_posterior"} & entrada)
                         for campo in {"cantidad", "stock_objetivo", "precio_venta", "stock_minimo"} & entrada:

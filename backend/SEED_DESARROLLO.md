@@ -131,3 +131,19 @@ La marca `Andina` se repite entre Tienda y Ferretería para comprobar aislamient
 ```powershell
 .\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_catalogos
 ```
+
+### Paso B6 · `gestion-negocios-demo-f4-productos-v1` (#125)
+
+Implementado en `desarrollo/ampliaciones/productos.py` (`aplicar_productos()`), con dependencias de la carga v1 y del paso B5. Conserva los 200 productos v1 con sus IDs y agrega productos nuevos con SKU `F4-###` usando el administrador de cada negocio y los servicios reales:
+
+| Negocio | Productos nuevos | Presentaciones (dimensión) | Otros casos |
+|---|---|---|---|
+| DEMO · Tienda | 4 (1 básico) | botella 500 ml y paquete x6 (volumen), caja x12 (conteo), funda 500 g y saco 25 kg (masa) | marcas, códigos con ceros iniciales |
+| DEMO · Ferretería | 6 (1 básico) | rollo 100 m y tramo 50 cm (longitud), bolsa 500 g (masa), galón y cuarto (volumen), tubo 3 m en cm | atributos texto/decimal/booleano/selección (con opción inactiva), obligatorios en Herramientas y Electricidad |
+| DEMO · Farmacia | 4 (1 básico) | frascos 250 ml/1 L (volumen), cajas x10/x100 (conteo), frasco 200 g (masa) | fabricantes, control de lotes y de lotes + vencimiento |
+
+Los productos v1 de Herramientas quedan sin el atributo obligatorio `material` para mostrar `atributos_faltantes` sin invalidarlos. Si ya existen SKU `F4-` locales, falta una marca/fabricante activo de B5 o el administrador perdió permisos, el paso se detiene y revierte todo. Repetirlo no escribe ni restaura ediciones locales.
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_productos
+```
