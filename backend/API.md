@@ -6,6 +6,31 @@ La [especificación común](../fase4.md#contrato-técnico-b1--versión-1) fija l
 
 Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 separa cantidad operativa de venta y cantidad base, desglosa lotes dentro del movimiento ya vinculado y exige asignación verificada para una devolución histórica sin origen conocido. No cambiar esas reglas en un módulo sin actualizar el contrato compartido.
 
+## Productos con atributos, presentaciones y códigos · Issue #125
+
+Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):
+
+| Ruta | Métodos | Permisos |
+|---|---|---|
+| `categorias/{categoria_id}/atributos/` | GET, POST | GET `listar_categorias` o `editar_categoria`; POST `editar_categoria` + capacidad `atributos` |
+| `categorias/{categoria_id}/atributos/opciones/` | GET | `crear_producto`, `editar_producto` o `editar_categoria`; vacía si la capacidad está apagada |
+| `categorias/{categoria_id}/atributos/{atributo_id}/` | GET, PATCH | PATCH `editar_categoria`; código/tipo con valores → 409 |
+| `productos/{producto_id}/presentaciones/` | GET, POST | GET `listar_productos` o `editar_producto`; POST `editar_producto` + capacidad `presentaciones` |
+| `productos/{producto_id}/presentaciones/opciones/` | GET | `crear_producto`, `editar_producto`, `registrar_entrada`, `registrar_salida`, `ajustar_inventario` o `registrar_venta` |
+| `productos/{producto_id}/presentaciones/{presentacion_id}/` | GET, PATCH | PATCH `editar_producto`; factor usado → 409 |
+
+Producto (compatible con Fase 2): un alta básica sigue enviando solo `categoria_id`, `sku`, `nombre`, `unidad`, `precio_venta` (y opcionales de F2). Campos opcionales nuevos: `marca_id`, `fabricante_id`, `codigo_barras`, `atributos` (`[{atributo_id, valor}]`) y, solo al crear, `control_lotes`/`control_vencimiento`. La salida agrega `marca_*`, `fabricante_*`, controles, `codigo_barras`, `atributos`, `atributos_archivados` y `atributos_faltantes`; filtros nuevos `marca_id`, `fabricante_id`, `control_lotes`, `control_vencimiento` y `codigo_barras` (exacto, también de presentaciones). La lista usa 4 consultas fijas.
+
+Reglas principales:
+
+- Decimales siempre como cadena: factor 18/6 > 0, precios 12/2, atributo decimal 18/6 (admite negativos). Se rechaza precisión excesiva, números JSON y exponentes.
+- Códigos de barras: texto de 1–100 que conserva ceros iniciales, único por negocio entre productos y presentaciones. `null` archiva la reserva; una reserva archivada nunca se reasigna a otro artículo.
+- Atributos sin pérdida silenciosa: `valor: null` archiva; cambiar de categoría con valores activos exige `archivar_atributos_anteriores: true`; un obligatorio nuevo no invalida productos existentes y aparece en `atributos_faltantes`; desactivar una definición conserva sus valores.
+- Unidad base: se rechaza cambiarla con movimientos o ventas, y debe estar habilitada en la configuración. Las presentaciones conservan su factor después de usarse.
+- Orden de bloqueo: configuración (compartido) → producto (`FOR NO KEY UPDATE`) → existencia → categoría/presentación. Toda validación fallida revierte la transacción completa.
+
+Servicios para B10/B3 (sin autorizar ni bloquear; los llama un servicio ya autorizado): `catalogo.consultas.resolver_operacion(producto, cantidad, configuracion=..., presentacion_id=None, unidad_operacion=None)` devuelve `cantidad_base`, `factor`, `presentacion` y `unidad_operacion` reutilizando `convertir_a_base`; `catalogo.consultas.buscar_por_codigo(negocio_id, codigo)` devuelve la reserva activa. `catalogo.codigos.asignar_codigo` centraliza las reservas.
+
 ## Ventas e integración backend · Issue #88
 
 Las siete operaciones de fase 3 están implementadas. Prefijo

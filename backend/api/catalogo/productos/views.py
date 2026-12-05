@@ -6,7 +6,7 @@ from api.common.permissions import TienePermisoNegocio
 from api.common.schema import ErrorSerializer
 from catalogo.models import Producto
 
-from .selectors import opciones_de_producto, productos_del_negocio
+from .selectors import con_lectura, opciones_de_producto, productos_del_negocio
 from .serializers import (
     ActualizarProductoSerializer,
     CrearProductoSerializer,
@@ -22,6 +22,14 @@ CATEGORIA = OpenApiParameter("categoria_id", OpenApiTypes.INT, description="Cate
 ACTIVO = OpenApiParameter(
     "activo", OpenApiTypes.STR, enum=["true", "false"], description="Omitido incluye ambos estados.",
 )
+FILTROS_F4 = [
+    OpenApiParameter("marca_id", OpenApiTypes.INT, description="Marca del negocio activo."),
+    OpenApiParameter("fabricante_id", OpenApiTypes.INT, description="Fabricante del negocio activo."),
+    OpenApiParameter("control_lotes", OpenApiTypes.STR, enum=["true", "false"]),
+    OpenApiParameter("control_vencimiento", OpenApiTypes.STR, enum=["true", "false"]),
+    OpenApiParameter("codigo_barras", OpenApiTypes.STR,
+                     description="Código exacto activo del producto o de una presentación; conserva ceros."),
+]
 ERRORES_LISTA = {400: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
 
 
@@ -46,14 +54,16 @@ class ContextoProductosMixin:
     get=extend_schema(
         tags=[TAG], summary="Listar productos",
         description="Requiere listar_productos. Incluye categoria_nombre; orden por id ascendente.",
-        parameters=[SEARCH, CATEGORIA, ACTIVO],
+        parameters=[SEARCH, CATEGORIA, ACTIVO, *FILTROS_F4],
         responses={200: ProductoSerializer(many=True), **ERRORES_LISTA},
     ),
     post=extend_schema(
         tags=[TAG], summary="Crear producto",
         description=(
             "Requiere crear_producto y CSRF; no exige listar_productos. Crea el producto activo y su "
-            "existencia en cero en una transacción. Precios y mínimos son cadenas decimales."
+            "existencia en cero en una transacción. Precios y mínimos son cadenas decimales. Los campos de "
+            "Fase 4 (marca, fabricante, controles, código, atributos) son opcionales y exigen su capacidad; "
+            "el control de lotes/vencimiento queda fijo al crear. Cualquier error no deja escrituras parciales."
         ),
         request=CrearProductoSerializer,
         responses={201: ProductoSerializer, 400: ErrorSerializer, 403: ErrorSerializer},
@@ -95,14 +105,19 @@ class ProductoOpcionesView(ContextoProductosMixin, generics.ListAPIView):
 @extend_schema_view(
     get=extend_schema(
         tags=[TAG], summary="Detalle de producto",
-        description="Requiere listar_productos o editar_producto. 404 si no pertenece al negocio.",
+        description=(
+            "Requiere listar_productos o editar_producto. 404 si no pertenece al negocio. Incluye valores "
+            "archivados y obligatorios pendientes; las presentaciones están en su ruta anidada."
+        ),
         responses={200: ProductoSerializer, 400: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer},
     ),
     patch=extend_schema(
         tags=[TAG], summary="Editar o desactivar producto",
         description=(
             "Requiere editar_producto y CSRF. Al menos un campo editable; nunca cambia el saldo. "
-            "La unidad no cambia después del primer movimiento; mover o reactivar exige categoría activa."
+            "La unidad no cambia después del primer movimiento o venta; mover o reactivar exige categoría "
+            "activa. Cambiar de categoría con valores activos exige archivar_atributos_anteriores=true. "
+            "`atributos` actualiza solo los enviados (valor null archiva); `codigo_barras: null` archiva el código."
         ),
         request=ActualizarProductoSerializer,
         responses={200: ProductoSerializer, 400: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer},
@@ -120,7 +135,7 @@ class ProductoDetalleView(ContextoProductosMixin, generics.RetrieveUpdateAPIView
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Producto.objects.none()
-        return Producto.objects.filter(negocio_id=self.contexto_negocio.negocio.pk).select_related("categoria")
+        return con_lectura(Producto.objects.filter(negocio_id=self.contexto_negocio.negocio.pk))
 
     def get_object(self):
         # El detalle no declara parámetros de consulta.
