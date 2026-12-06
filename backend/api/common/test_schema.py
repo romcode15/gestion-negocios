@@ -64,6 +64,8 @@ class DocumentacionTests(SimpleTestCase):
             "/api/v1/negocios/{negocio_id}/fabricantes/opciones/",
             "/api/v1/negocios/{negocio_id}/existencias/",
             "/api/v1/negocios/{negocio_id}/existencias/{producto_id}/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/lotes/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/lotes/{lote_id}/",
             "/api/v1/negocios/{negocio_id}/ventas/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/",
             "/api/v1/negocios/{negocio_id}/ventas/productos/opciones/",

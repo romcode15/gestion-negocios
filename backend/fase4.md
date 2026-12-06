@@ -104,6 +104,25 @@ Los selectores de opciones operativas validan el permiso de la acción, no reuti
 
 Orden de creación dentro de las futuras transacciones: una transición activa primero la política del producto mientras aún no hay lotes/registro de transición y luego crea su auditoría, lotes y asignaciones; todo revierte junto ante fallo. Una devolución de venta crea movimiento total y vínculo de anulación antes de guardar las asignaciones que referencian una salida conocida. Estas validaciones impiden modificar después una política trazada o vincular una devolución a otro detalle. Los flujos F4 solo quedan operativos cuando sus servicios estén implementados; la base B2 no habilita esas operaciones por crear sus modelos.
 
+## Lotes y saldos por lote · #128
+
+Implementado en `inventario/lotes.py`. Las primitivas no conceden permisos; el servicio invocador autoriza y bloquea en el orden del contrato. Errores de dominio: `rest_framework.exceptions.ValidationError`.
+
+```python
+obtener_o_crear_lote(negocio_id, producto_id, *, codigo, fecha_vencimiento=None)  # Lote con SaldoLote
+bloquear_saldos_lote(negocio_id, producto_id, lote_ids)  # {lote_id: SaldoLote}
+aplicar_asignaciones_lote(movimiento, asignaciones)  # [AsignacionMovimientoLote]
+disponibilidad_por_lotes(producto, *, hoy)  # {fisica, vendible, no_vendible}
+planificar_fefo(producto, cantidad_base, *, hoy)  # [{lote_id, cantidad positiva}]
+filtro_vendible(*, control_vencimiento, hoy, prefijo="")  # Q
+```
+
+Todas salvo `disponibilidad_por_lotes` y `filtro_vendible` exigen `atomic()`. Secuencia de una escritura (B10/B3): `bloquear_existencias` → `obtener_o_crear_lote` si hay lote nuevo (o `planificar_fefo`) → `aplicar_delta_bloqueado` → `aplicar_asignaciones_lote(movimiento, ...)`. `asignaciones` usa cantidades Decimal firmadas en unidad base (`{lote_id, cantidad}`, más `origen_asignacion_id` o `devolucion_historica` en devoluciones). Deben sumar el delta del movimiento y conciliar con Existencia. Si falla, revertir toda la transacción: no capturar el error dejando el movimiento total. Los errores usan rutas `lotes.N.campo` según el orden recibido.
+
+El producto debe tener ya `control_lotes=true`; estas primitivas no lo activan sobre stock previo. La asignación inicial y el saldo de los lotes de una transición son responsabilidad de #130.
+
+Pendiente en otros issues: `vencimientos/` y transición (#130), cuerpos ampliados de movimientos/ajustes (#129) y campos `vendible`/`no_vendible`/`control_lotes` de existencias.
+
 ## Venta y anulación · #122
 
 Conservar imports `ventas.services.confirmacion.confirmar_venta` y `ventas.services.anulacion.anular_venta`. Ampliaciones:

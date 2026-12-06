@@ -6,6 +6,12 @@ La [especificación común](../fase4.md#contrato-técnico-b1--versión-1) fija l
 
 Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 separa cantidad operativa de venta y cantidad base, desglosa lotes dentro del movimiento ya vinculado y exige asignación verificada para una devolución histórica sin origen conocido. No cambiar esas reglas en un módulo sin actualizar el contrato compartido.
 
+## Lotes por producto · Issue #128
+
+`GET productos/{producto_id}/lotes/` y `GET productos/{producto_id}/lotes/{lote_id}/` bajo `/api/v1/negocios/{negocio_id}/`. Basta uno de `consultar_existencias`, `registrar_entrada`, `registrar_salida`, `ajustar_inventario` o `transicionar_lotes`.
+
+Salida: `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,estado,vendible}`. Filtros del listado: `search` (código), `estado=vigente|proximo|vencido|sin_fecha`, `con_stock=true|false`, `page`. Páginas de 2, orden por vencimiento (sin fecha al final) e ID. Producto o lote ajeno: 404. No hay alta ni edición directa de lotes.
+
 ## Productos con atributos, presentaciones y códigos · Issue #125
 
 Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):
