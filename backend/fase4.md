@@ -121,7 +121,21 @@ Todas salvo `disponibilidad_por_lotes` y `filtro_vendible` exigen `atomic()`. Se
 
 El producto debe tener ya `control_lotes=true`; estas primitivas no lo activan sobre stock previo. La asignación inicial y el saldo de los lotes de una transición son responsabilidad de #130.
 
-Pendiente en otros issues: `vencimientos/` y transición (#130), cuerpos ampliados de movimientos/ajustes (#129) y campos `vendible`/`no_vendible`/`control_lotes` de existencias.
+Pendiente en otros issues: `vencimientos/` y transición (#130), campos `vendible`/`no_vendible`/`control_lotes` de existencias.
+
+## Movimientos y ajustes por lote · #129
+
+Implementado en `api/inventario/services.py::registrar_movimiento` (único punto de escritura de entradas, salidas y ajustes) y `api/inventario/ampliaciones.py` (forma del cuerpo, conversión, valores esperados y desglose). Conserva `POST movimientos/` y `POST ajustes/`, permisos separados, `clave_operacion` y los cuerpos F2: una solicitud F2 sobre un producto básico conserva huella, respuesta y snapshots nulos.
+
+Orden de bloqueo: transacción → configuración compartida → producto → existencia → presentación → lotes/saldos por ID. Luego `aplicar_delta_bloqueado` (con los snapshots) y, solo en producto controlado, `obtener_o_crear_lote` → `aplicar_asignaciones_lote`. Los lotes nuevos se crean **después** del movimiento total: una repetición confirmada nunca los crea y cualquier fallo posterior revierte total, saldos, asignaciones y lotes nuevos, porque la transacción es única.
+
+- Campos opcionales: `presentacion_id` (o `unidad_operacion`, excluyentes), `version_esperada`, `lotes`, `configuracion_version_esperada`, `unidad_esperada`, `factor_esperado`. Con presentación, unidad de operación o lotes, o con producto controlado, se exigen configuración y unidad base esperadas (y factor con presentación). Un valor distinto responde 409.
+- Conversión: `catalogo.unidades.convertir_a_base`, sin redondeo; unidad habilitada y presentación activa del producto con capacidad encendida. Se guardan `presentacion`, nombre, `unidad_operacion`, `cantidad_operacion` firmada y `factor_conversion`; el ajuste usa unidad base y factor 1.
+- Producto controlado: entrada/salida exigen `version_esperada` y `lotes` en unidad base que suman la cantidad convertida. Entrada: `{lote_id,cantidad}` o `{codigo,fecha_vencimiento,cantidad}`; salida solo `{lote_id,cantidad}`; máximo 100 y sin repetir. Ajuste: `{lote_id,stock_objetivo}` o `{codigo,fecha_vencimiento,stock_objetivo}`; los lotes no mencionados conservan su saldo y la suma de deltas debe igualar el delta total, que no puede ser cero. Producto no controlado con lista no vacía: 400. Un producto controlado sin `lotes` también es 400, por lo que no queda movimiento total sin desglose.
+- Huella: solo suma al algoritmo F2 los campos F4 enviados; los lotes se ordenan para que el orden de entrada no cambie la huella.
+- Respuesta e historial agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes` (`{id,lote_id,codigo,fecha_vencimiento,cantidad,saldo_anterior,saldo_posterior}`).
+
+Pruebas: `api/inventario/tests/test_movimientos_lotes.py` (conversión, esperados/409, forma y rutas de error, rollback de última asignación, ajuste por objetivos, idempotencia, API y dos conexiones PostgreSQL).
 
 ## Venta y anulación · #122
 

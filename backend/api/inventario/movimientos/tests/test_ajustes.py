@@ -164,5 +164,6 @@ class DocumentacionAjusteTests(TestCase):
         self.assertEqual(set(ruta), {"post"})
         self.assertEqual(set(schema["components"]["schemas"]["RegistrarAjusteRequest"]["properties"]), {
             "producto_id", "stock_objetivo", "version_esperada", "motivo", "clave_operacion",
+            "configuracion_version_esperada", "unidad_esperada", "lotes",
         })
         self.assertEqual(set(ruta["post"]["responses"]), {"201", "400", "403", "409"})

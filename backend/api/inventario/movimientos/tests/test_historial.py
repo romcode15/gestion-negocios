@@ -98,6 +98,8 @@ class HistorialMovimientoTests(TestCase):
         campos = {
             "id", "negocio_id", "producto", "usuario", "tipo", "cantidad",
             "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
+            "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
+            "factor_conversion", "lotes",
         }
         self.assertTrue(all(set(item) == campos for item in resultados))
         self.assertNotIn("huella_solicitud", resultados[0])
