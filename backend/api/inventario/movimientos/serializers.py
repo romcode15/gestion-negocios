@@ -7,10 +7,11 @@ from rest_framework import serializers
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import is_aware
 from catalogo.models import Producto
+from catalogo.unidades import CODIGOS_UNIDAD
 
 from api.common.serializers import ProductoOpcionSerializer, UsuarioSerializer
 from api.catalogo.categorias.serializers import TextoField
-from inventario.models import MovimientoInventario
+from inventario.models import AsignacionMovimientoLote, MovimientoInventario
 
 from api.inventario.services import registrar_movimiento
 
@@ -78,8 +79,25 @@ class StockObjetivoSerializerField(serializers.Field):
         return format(value, ".3f")
 
 
+class AsignacionLoteSerializer(serializers.ModelSerializer):
+    cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
+    saldo_anterior = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
+    saldo_posterior = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
+
+    class Meta:
+        model = AsignacionMovimientoLote
+        fields = ["id", "lote_id", "codigo", "fecha_vencimiento", "cantidad", "saldo_anterior", "saldo_posterior"]
+        read_only_fields = fields
+
+
 class MovimientoSerializer(serializers.ModelSerializer):
     producto = ProductoOpcionSerializer(read_only=True)
+    presentacion_id = serializers.IntegerField(read_only=True)
+    cantidad_operacion = serializers.DecimalField(
+        max_digits=14, decimal_places=3, coerce_to_string=True, read_only=True)
+    factor_conversion = serializers.DecimalField(
+        max_digits=18, decimal_places=6, coerce_to_string=True, read_only=True)
+    lotes = AsignacionLoteSerializer(source="asignaciones_lote", many=True, read_only=True)
     usuario = UsuarioSerializer(read_only=True)
     cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
     saldo_anterior = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
@@ -90,6 +108,8 @@ class MovimientoSerializer(serializers.ModelSerializer):
         fields = [
             "id", "negocio_id", "producto", "usuario", "tipo", "cantidad",
             "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
+            "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
+            "factor_conversion", "lotes",
         ]
         read_only_fields = fields
 
@@ -101,12 +121,52 @@ class EnteroJsonField(serializers.IntegerField):
         return super().to_internal_value(data)
 
 
-class RegistrarMovimientoSerializer(EntradaEstrictaSerializer):
+class LoteMovimientoDocSerializer(serializers.Serializer):
+    """Solo documenta el esquema; la validación con rutas `lotes.N.campo` vive en el servicio."""
+
+    lote_id = serializers.IntegerField(required=False)
+    codigo = serializers.CharField(required=False, max_length=100)
+    fecha_vencimiento = serializers.DateField(required=False, allow_null=True)
+    cantidad = serializers.CharField(required=False)
+    stock_objetivo = serializers.CharField(required=False)
+
+
+@extend_schema_field(LoteMovimientoDocSerializer(many=True))
+class LotesField(serializers.ListField):
+    """Entrega la lista cruda: así los errores conservan el índice de cada lote."""
+
+    child = serializers.DictField()
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list):
+            self.fail("not_a_list", input_type=type(data).__name__)
+        return list(data)
+
+
+@extend_schema_field({"type": "string", "description": "Código de unidad: " + " | ".join(CODIGOS_UNIDAD)})
+class UnidadField(serializers.ChoiceField):
+    """Sin enum propio: evita colisiones de nombres en el esquema compartido."""
+
+    def __init__(self, **kwargs):
+        super().__init__(choices=CODIGOS_UNIDAD, **kwargs)
+
+
+class AmpliacionF4SerializerMixin(serializers.Serializer):
+    configuracion_version_esperada = EnteroJsonField(min_value=0, required=False)
+    unidad_esperada = UnidadField(required=False)
+    lotes = LotesField(required=False, max_length=100)
+
+
+class RegistrarMovimientoSerializer(AmpliacionF4SerializerMixin, EntradaEstrictaSerializer):
     producto_id = EnteroJsonField(min_value=1)
     tipo = serializers.ChoiceField(choices=["entrada", "salida"])
     cantidad = CantidadSerializerField()
     motivo = TextoField(max_length=255)
     clave_operacion = serializers.UUIDField()
+    version_esperada = EnteroJsonField(min_value=0, required=False)
+    presentacion_id = EnteroJsonField(min_value=1, required=False, allow_null=True)
+    unidad_operacion = UnidadField(required=False, allow_null=True)
+    factor_esperado = serializers.RegexField(r"^[0-9]+(?:\.[0-9]{1,6})?\Z", required=False)
 
     def create(self, validated_data):
         return registrar_movimiento(
@@ -118,7 +178,7 @@ class RegistrarMovimientoSerializer(EntradaEstrictaSerializer):
         return MovimientoSerializer(instance, context=self.context).data
 
 
-class RegistrarAjusteSerializer(EntradaEstrictaSerializer):
+class RegistrarAjusteSerializer(AmpliacionF4SerializerMixin, EntradaEstrictaSerializer):
     producto_id = EnteroJsonField(min_value=1)
     stock_objetivo = StockObjetivoSerializerField()
     version_esperada = EnteroJsonField(min_value=0)

@@ -12,6 +12,14 @@ Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 sepa
 
 Salida: `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,estado,vendible}`. Filtros del listado: `search` (código), `estado=vigente|proximo|vencido|sin_fecha`, `con_stock=true|false`, `page`. Páginas de 2, orden por vencimiento (sin fecha al final) e ID. Producto o lote ajeno: 404. No hay alta ni edición directa de lotes.
 
+## Movimientos y ajustes por lote · Issue #129
+
+`POST movimientos/` y `POST ajustes/` conservan su cuerpo F2 y agregan campos opcionales: `presentacion_id` o `unidad_operacion`, `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `factor_esperado` y `lotes` (cantidades siempre en unidad base). El ajuste no acepta presentación, unidad de operación ni factor.
+
+Producto controlado: `version_esperada`, esperados y `lotes` son obligatorios; entrada `{lote_id|codigo+fecha_vencimiento, cantidad}`, salida `{lote_id, cantidad}`, ajuste `{lote_id|codigo+fecha_vencimiento, stock_objetivo}`. Producto básico: omitir `lotes` (lista no vacía: 400). Errores 400 con rutas `lotes.N.campo`; 409 si cambió la versión del saldo, la configuración, la unidad o el factor, o si la clave se reutiliza con otra solicitud.
+
+La respuesta y `GET movimientos/` agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes`. Los movimientos anteriores devuelven los snapshots en `null` y `lotes` vacío.
+
 ## Productos con atributos, presentaciones y códigos · Issue #125
 
 Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):

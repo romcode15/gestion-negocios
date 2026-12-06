@@ -135,10 +135,12 @@ class DocumentacionTests(SimpleTestCase):
             "existencias/": {"get": ("Existencia", None)},
             "existencias/{producto_id}/": {"get": ("Existencia", None)},
             "movimientos/": {"get": ("Movimiento", None), "post": ("Movimiento", {
-                "producto_id", "tipo", "cantidad", "motivo", "clave_operacion",
+                "producto_id", "tipo", "cantidad", "motivo", "clave_operacion", "version_esperada", "presentacion_id",
+                "unidad_operacion", "factor_esperado", "configuracion_version_esperada", "unidad_esperada", "lotes",
             })},
             "ajustes/": {"post": ("Movimiento", {
                 "producto_id", "stock_objetivo", "version_esperada", "motivo", "clave_operacion",
+                "configuracion_version_esperada", "unidad_esperada", "lotes",
             })},
         }
         for ruta, metodos in casos.items():
@@ -159,7 +161,11 @@ class DocumentacionTests(SimpleTestCase):
                         body = resolver(operation["requestBody"]["content"]["application/json"]["schema"])
                         self.assertEqual(set(body["properties"]), entrada)
                         opcionales = {"descripcion", "stock_minimo", "control_lotes", "control_vencimiento",
-                                      *OPCIONALES_PRODUCTO_F4}
+                                      *OPCIONALES_PRODUCTO_F4, "version_esperada", "presentacion_id",
+                                      "unidad_operacion", "factor_esperado", "configuracion_version_esperada",
+                                      "unidad_esperada", "lotes"}
+                        if "stock_objetivo" in entrada:  # el ajuste siempre exige la versión leída
+                            opcionales = opcionales - {"version_esperada"}
                         requeridos = entrada - opcionales if metodo == "post" else set()
                         self.assertEqual(set(body.get("required", [])), requeridos)
                         self.assertFalse({"negocio_id", "usuario_id", "saldo_anterior", "saldo_posterior"} & entrada)
@@ -172,7 +178,9 @@ class DocumentacionTests(SimpleTestCase):
             "CategoriaOpcion": {"id", "negocio_id", "nombre"},
             "ProductoOpcion": {"id", "negocio_id", "sku", "nombre", "unidad"},
             "Existencia": {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version"},
-            "Movimiento": {"id", "negocio_id", "producto", "usuario", "tipo", "cantidad", "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en"},
+            "Movimiento": {"id", "negocio_id", "producto", "usuario", "tipo", "cantidad", "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
+                           "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
+                           "factor_conversion", "lotes"},
         }.items():
             self.assertEqual(set(components[component]["properties"]), campos)
         for ruta in ("movimientos/", "ajustes/"):

@@ -42,7 +42,7 @@ def bloquear_existencias(negocio_id, producto_ids, *, using="default"):
 
 
 def aplicar_delta_bloqueado(contexto, existencia, *, tipo, delta, motivo, clave_operacion,
-                           huella_solicitud, campo="cantidad"):
+                           huella_solicitud, campo="cantidad", snapshots=None):
     """No valida permiso ni actividad: una anulación autorizada puede devolver inactivos.
 
     El llamador bloquea primero TODO el conjunto mediante bloquear_existencias,
@@ -78,4 +78,5 @@ def aplicar_delta_bloqueado(contexto, existencia, *, tipo, delta, motivo, clave_
             negocio_id=fila.negocio_id, producto_id=fila.producto_id, usuario_id=contexto.membresia.usuario_id,
             tipo=tipo, cantidad=delta, saldo_anterior=anterior, saldo_posterior=saldo,
             motivo=motivo, clave_operacion=clave_operacion, huella_solicitud=huella_solicitud,
+            **(snapshots or {}),
         )

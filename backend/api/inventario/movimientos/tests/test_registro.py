@@ -58,6 +58,8 @@ class RegistroMovimientoTests(TestCase):
         self.assertEqual(set(entrada.data), {
             "id", "negocio_id", "producto", "usuario", "tipo", "cantidad",
             "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
+            "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
+            "factor_conversion", "lotes",
         })
         self.assertEqual(entrada.data["cantidad"], "2.500")
         self.assertEqual(entrada.data["saldo_posterior"], "2.500")
@@ -144,10 +146,13 @@ class DocumentacionRegistroMovimientoTests(TestCase):
         ruta = schema["paths"]["/api/v1/negocios/{negocio_id}/movimientos/"]
         self.assertEqual(set(ruta), {"get", "post"})
         self.assertEqual(set(schema["components"]["schemas"]["RegistrarMovimientoRequest"]["properties"]), {
-            "producto_id", "tipo", "cantidad", "motivo", "clave_operacion",
+            "producto_id", "tipo", "cantidad", "motivo", "clave_operacion", "version_esperada", "presentacion_id",
+            "unidad_operacion", "factor_esperado", "configuracion_version_esperada", "unidad_esperada", "lotes",
         })
         self.assertEqual(set(schema["components"]["schemas"]["Movimiento"]["properties"]), {
             "id", "negocio_id", "producto", "usuario", "tipo", "cantidad",
             "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
+            "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
+            "factor_conversion", "lotes",
         })
         self.assertEqual(set(ruta["post"]["responses"]), {"201", "400", "403", "409"})
