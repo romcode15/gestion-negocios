@@ -8,4 +8,5 @@ urlpatterns = [
     path("opciones/", ProductoOpcionesView.as_view(), name="opciones"),
     path("<int:producto_id>/", ProductoDetalleView.as_view(), name="detalle"),
     path("<int:producto_id>/presentaciones/", include("api.catalogo.presentaciones.urls")),
+    path("<int:producto_id>/archivos/", include("api.catalogo.archivos.urls")),
 ]

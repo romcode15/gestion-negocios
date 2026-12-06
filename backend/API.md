@@ -12,6 +12,44 @@ Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 sepa
 
 Salida: `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,estado,vendible}`. Filtros del listado: `search` (código), `estado=vigente|proximo|vencido|sin_fecha`, `con_stock=true|false`, `page`. Páginas de 2, orden por vencimiento (sin fecha al final) e ID. Producto o lote ajeno: 404. No hay alta ni edición directa de lotes.
 
+## Imágenes y documentos privados · Issue #126
+
+Rutas bajo `/api/v1/negocios/{negocio_id}/productos/{producto_id}/archivos/`:
+
+| Ruta | Métodos | Permisos |
+|---|---|---|
+| `archivos/` | GET, POST (multipart) | GET `listar_productos` o `editar_producto`; POST `editar_producto` + capacidad `imagenes` o `documentos` |
+| `archivos/{archivo_id}/` | GET, PATCH | PATCH `editar_producto`, solo `activo` (baja lógica o reactivación) |
+| `archivos/{archivo_id}/contenido/` | GET | `listar_productos` o `editar_producto`; un archivo dado de baja solo con `editar_producto` |
+
+`ArchivoProducto`: `{id, negocio_id, producto_id, nombre_original, tipo, mime, tamano, sha256, activo, creado_en}`. Nunca expone la ruta interna ni una URL. Filtros del listado: `search`, `activo`, `page`.
+
+Reglas:
+
+- Imagen JPEG/PNG/WebP hasta 5 MiB; documento PDF hasta 10 MiB. Se comprueba el contenido real (firma, decodificación completa de la imagen, PDF legible, sin cifrado, JavaScript, acciones automáticas ni adjuntos). SVG/HTML, archivo vacío, extensión o MIME declarados que no coinciden y nombres con rutas → 400. Un cuerpo de más de ~10 MiB se rechaza por su longitud antes de leerlo.
+- Máximo 5 archivos activos por tipo y producto. Reactivar respeta el cupo y la capacidad; descargar no depende de la capacidad.
+- `clave_operacion` (UUID) hace la carga idempotente: repetir la misma carga (actor, producto, tipo, nombre y contenido) devuelve el registro original con 201 sin duplicar; la misma clave con otra carga → 409.
+- Descarga como adjunto con el `Content-Type` validado, `X-Content-Type-Options: nosniff` y `Cache-Control: private, no-store`. Para vista previa en React: `fetch` con la sesión, `response.blob()` y `URL.createObjectURL` (revocarla al desmontar).
+- Almacenamiento privado (`DJANGO_PRIVATE_MEDIA_ROOT`, por defecto `backend/private_media/`, excluido de Git): staging en `staging/`, contenidos con clave aleatoria en `objetos/{negocio_id}/`. Si la base falla después de mover el contenido, se borra solo cuando una conexión nueva confirma que nadie lo referencia; si el commit es incierto se conserva para la limpieza.
+- Limpieza de huérfanos: `python manage.py limpiar_archivos_privados` solo inspecciona; `--confirmar` elimina archivos sin registro con más de 24 horas, únicamente dentro de `staging/` y `objetos/`, sin seguir enlaces.
+- Dependencias nuevas en `requirements.txt`: `pillow` (decodificar imágenes) y `pypdf` (inspeccionar PDF). Después de actualizar `dev`: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+
+### Guía de carga multipart
+
+El cliente JSON global no cambia: la carga usa `FormData` y el navegador fija el `Content-Type` con su `boundary` (no establecerlo a mano). Enviar la cookie de sesión y el encabezado `X-CSRFToken`.
+
+```js
+const datos = new FormData();
+datos.append("archivo", archivoSeleccionado);          // File del <input type="file">
+datos.append("tipo", "imagen");                       // o "documento"
+datos.append("clave_operacion", crypto.randomUUID()); // reutilizarla si se reintenta la misma carga
+await fetch(`/api/v1/negocios/${negocioId}/productos/${productoId}/archivos/`, {
+  method: "POST", body: datos, credentials: "include", headers: { "X-CSRFToken": csrf },
+});
+```
+
+En Swagger, el POST muestra un selector de archivo y los campos `tipo` y `clave_operacion`; la descarga del contenido ofrece el enlace para guardar el binario.
+
 ## Productos con atributos, presentaciones y códigos · Issue #125
 
 Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):
