@@ -147,3 +147,19 @@ Los productos v1 de Herramientas quedan sin el atributo obligatorio `material` p
 ```powershell
 .\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_productos
 ```
+
+### Paso B7 · `gestion-negocios-demo-f4-archivos-v1` (#126)
+
+Implementado en `desarrollo/ampliaciones/archivos.py` (`aplicar_archivos()`), con dependencias de la carga v1 y de los pasos B5 y B6. Las muestras se generan en memoria (`desarrollo/ampliaciones/muestras.py`): imágenes de color sólido con un rótulo y PDF de una página, todos ficticios y de pocos KB. Se cargan con el servicio real y el administrador DEMO de cada negocio, usando claves de operación deterministas:
+
+| Negocio | Archivos |
+|---|---|
+| DEMO · Tienda | Ninguno: no habilitó imágenes ni documentos (sirve para probar la capacidad apagada). |
+| DEMO · Ferretería | 5 imágenes PNG/JPEG/WebP en F4-001, F4-004 y DEMO-001; una dada de baja. |
+| DEMO · Farmacia | 2 imágenes y 3 PDF en F4-001, F4-002 y DEMO-002; un PDF dado de baja. |
+
+Los contenidos se guardan en `DJANGO_PRIVATE_MEDIA_ROOT` (por defecto `backend/private_media/`). Antes de escribir comprueba capacidades, productos (por ID del manifiesto, no por nombre) y cupos; si algo no cumple se detiene sin registrar archivos. Repetirlo no escribe ni duplica, y nunca sobrescribe archivos cargados por desarrolladores. Si un fallo intermedio deja contenidos sin registro, `python manage.py limpiar_archivos_privados --confirmar` los elimina después de 24 horas.
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_archivos
+```
