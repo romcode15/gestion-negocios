@@ -19,6 +19,22 @@ Salida: `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,es
 Producto controlado: `version_esperada`, esperados y `lotes` son obligatorios; entrada `{lote_id|codigo+fecha_vencimiento, cantidad}`, salida `{lote_id, cantidad}`, ajuste `{lote_id|codigo+fecha_vencimiento, stock_objetivo}`. Producto básico: omitir `lotes` (lista no vacía: 400). Errores 400 con rutas `lotes.N.campo`; 409 si cambió la versión del saldo, la configuración, la unidad o el factor, o si la clave se reutiliza con otra solicitud.
 
 La respuesta y `GET movimientos/` agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes`. Los movimientos anteriores devuelven los snapshots en `null` y `lotes` vacío.
+## Consultas y opciones para operar y vender · Issue #127
+
+Qué consulta cada acción con su permiso mínimo, sin pedir listados administrativos de otros módulos:
+
+| Acción | Consultas | Permiso |
+|---|---|---|
+| Crear/editar producto | `configuracion/productos/`, `categorias/opciones/`, `marcas/opciones/`, `fabricantes/opciones/`, `categorias/{id}/atributos/opciones/` | `crear_producto` o `editar_producto` |
+| Recibir, retirar o ajustar stock | `productos/opciones/` (búsqueda) y `productos/opciones/{producto_id}/` (datos para operar); `productos/{id}/presentaciones/opciones/` y `productos/{id}/lotes/` | `registrar_entrada`, `registrar_salida` o `ajustar_inventario` |
+| Registrar venta | `ventas/productos/opciones/` y `ventas/productos/{id}/` (stock vendible, presentaciones, código y versión de configuración) | `registrar_venta` |
+
+`GET productos/opciones/{producto_id}/` (nuevo) devuelve `ProductoOperacion`: `{id, negocio_id, sku, nombre, unidad, control_lotes, control_vencimiento, codigo_barras, configuracion_version, unidades_operacion, presentaciones, existencia}`. `unidades_operacion` son las unidades habilitadas de la misma dimensión que la base; `presentaciones` son las activas `{id, nombre, factor, codigo_barras}` (vacía con la capacidad apagada); `existencia` es `{cantidad, vendible, no_vendible, version}`, con `cantidad` física y `vendible` sin lotes vencidos. No incluye precios, atributos ni archivos. Producto o categoría inactivos, o de otro negocio → 404. Es informativo: el servicio de movimientos vuelve a validar todo y no se reserva stock.
+
+Búsqueda: `search` de `productos/` y `productos/opciones/` acepta texto parcial de nombre/SKU o el código de barras exacto del producto o de una presentación activa, solo del negocio de la ruta (los códigos homónimos de otro negocio no aparecen). Se combina con los filtros F2/F4 (`categoria_id`, `activo`, `marca_id`, `fabricante_id`, `control_lotes`, `control_vencimiento`, `codigo_barras`); el orden es por `id` y la paginación no repite filas. `existencias/` conserva sus filtros F2: los de catálogo F4 se rechazan con 400.
+
+Consultas acotadas: serializar todo el catálogo de un negocio del seeder (más de 50 productos) usa como máximo 6 consultas en productos, opciones de inventario, opciones de venta y presentaciones; `productos/opciones/{id}/` usa 6. Pruebas: `api/catalogo/productos/tests/test_consultas_b8.py`.
+
 ## Imágenes y documentos privados · Issue #126
 
 Rutas bajo `/api/v1/negocios/{negocio_id}/productos/{producto_id}/archivos/`:

@@ -1,23 +1,28 @@
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema, extend_schema_view
 from rest_framework import generics
-from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.exceptions import NotFound, ValidationError
 
 from api.common.permissions import TienePermisoNegocio
 from api.common.schema import ErrorSerializer
 from catalogo.models import Producto
 
-from .selectors import con_lectura, opciones_de_producto, productos_del_negocio
+from .selectors import con_lectura, opciones_de_producto, producto_para_operar, productos_del_negocio
 from .serializers import (
     ActualizarProductoSerializer,
     CrearProductoSerializer,
     FiltrosProductosSerializer,
+    ProductoOperacionSerializer,
     ProductoOpcionSerializer,
     ProductoSerializer,
 )
 from api.catalogo.categorias.serializers import FiltrosSerializer
 
 TAG = "Productos"
-SEARCH = OpenApiParameter("search", OpenApiTypes.STR, description="Texto parcial de nombre o SKU; máximo 150.")
+SEARCH = OpenApiParameter(
+    "search", OpenApiTypes.STR,
+    description="Texto parcial de nombre o SKU, o código de barras exacto (propio o de una presentación activa); máximo 150.",
+)
 CATEGORIA = OpenApiParameter("categoria_id", OpenApiTypes.INT, description="Categoría del negocio activo.")
 ACTIVO = OpenApiParameter(
     "activo", OpenApiTypes.STR, enum=["true", "false"], description="Omitido incluye ambos estados.",
@@ -142,3 +147,29 @@ class ProductoDetalleView(ContextoProductosMixin, generics.RetrieveUpdateAPIView
         if self.request.query_params:
             raise ValidationError({clave: ["Parámetro no permitido."] for clave in self.request.query_params})
         return super().get_object()
+
+
+@extend_schema_view(get=extend_schema(
+    tags=[TAG], summary="Producto para registrar un movimiento",
+    description=(
+        "Requiere registrar_entrada, registrar_salida o ajustar_inventario; no exige listar_productos, "
+        "consultar_existencias ni permisos de configuración. Devuelve política de lotes/vencimiento, versión de "
+        "configuración, unidades de operación compatibles, presentaciones activas y saldo físico/vendible con su "
+        "versión, sin precios, atributos ni archivos. 404 si el producto o su categoría están inactivos o es de "
+        "otro negocio. Es informativo: no reserva stock."
+    ),
+    responses={200: ProductoOperacionSerializer, **ERRORES_LISTA},
+))
+class ProductoOperacionView(ContextoProductosMixin, generics.GenericAPIView):
+    http_method_names = ["get", "head", "options"]
+    permisos_por_metodo = {"GET": ("registrar_entrada", "registrar_salida", "ajustar_inventario")}
+    serializer_class = ProductoOperacionSerializer
+    queryset = Producto.objects.none()
+
+    def get(self, request, *args, **kwargs):
+        if request.query_params:
+            raise ValidationError({clave: ["Parámetro no permitido."] for clave in request.query_params})
+        producto = producto_para_operar(self.contexto_negocio, self.kwargs["producto_id"])
+        if producto is None:
+            raise NotFound()
+        return Response(ProductoOperacionSerializer(producto).data)
