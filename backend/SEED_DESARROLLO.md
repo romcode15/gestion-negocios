@@ -43,7 +43,7 @@ Las 40 ventas incluyen las 10 anuladas: quedan 30 confirmadas. Hay productos act
 
 Los SKU `DEMO-001`, etc., y algunos nombres se repiten **entre negocios** para comprobar aislamiento. No se repiten dentro del mismo negocio. Las unidades son las que existen actualmente: `unidad`, `kg` y `litro`. Las fechas corresponden a la primera ejecución local; los IDs pueden diferir entre bases.
 
-La versión 1 no crea marcas, fabricantes, presentaciones, atributos, archivos, lotes o vencimientos: requieren los modelos y servicios de fase 4. Estos escenarios se agregarán mediante ampliaciones del mismo seeder cuando existan sus funcionalidades. El objetivo de esa ampliación incluye **80 lotes**; no hay lotes simulados en esta entrega.
+La versión 1 no crea marcas, fabricantes, presentaciones, atributos, archivos, lotes o vencimientos: requieren los modelos y servicios de fase 4. Esos escenarios se agregan con la opción `--ampliar-fase4` (sección 8), que incluye **80 lotes** reales. Sin la opción, el comando v1 no crea lotes ni cambia su salida.
 
 ## 4. Cuentas y permisos
 
@@ -104,7 +104,7 @@ El verificador crea y elimina su propia instancia PostgreSQL temporal; no utiliz
 
 ## 8. Reglas para ampliar el seeder en fase 4
 
-El [contrato B1](../fase4.md#puesta-en-marcha-y-ampliación-del-dataset) fija las claves de los cuatro pasos y la distribución futura de 80 lotes (20 tienda, 30 ferretería, 30 farmacia). La [guía backend](fase4.md#datos-de-desarrollo-y-pruebas) define su preparación por #121 e implementación posterior. La opción `--ampliar-fase4` pertenece a #131 y todavía no está disponible; el comando v1 de esta guía sigue siendo el que se ejecuta actualmente.
+El [contrato B1](../fase4.md#puesta-en-marcha-y-ampliación-del-dataset) fija las claves de los cuatro pasos y la distribución futura de 80 lotes (20 tienda, 30 ferretería, 30 farmacia). La [guía backend](fase4.md#datos-de-desarrollo-y-pruebas) define su preparación por #121 e implementación posterior. La opción `--ampliar-fase4` (#131) ya está disponible: aplica en orden los pasos de catálogos, productos, archivos e inventario. Sin ella, el comando v1 sigue igual.
 
 La base #121 ya prepara configuración para negocios existentes/nuevos y agrega permisos solo a sus administradores predefinidos. No cambia los 200 productos o las 40 ventas iniciales ni activa capacidades. Para las ampliaciones está disponible `aplicar_paso(clave, dependencias=[...], ejecutar=callback)`; el callback debe usar servicios reales y devolver exclusivamente fecha_base y referencias `app.Model` → IDs. Primera carga, replay sin escrituras, dependencia ausente, rollback y concurrencia tienen pruebas propias en `tests.test_pasos_desarrollo`.
 
@@ -163,3 +163,37 @@ Los contenidos se guardan en `DJANGO_PRIVATE_MEDIA_ROOT` (por defecto `backend/p
 ```powershell
 .\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_archivos
 ```
+
+### Paso B12 · `gestion-negocios-demo-f4-inventario-v1` (#131)
+
+Implementado en `desarrollo/ampliaciones/inventario.py` (`aplicar_inventario()`), con dependencias de la carga v1 y de los pasos B5 y B6. Usa los servicios reales con las cuentas DEMO (administrador para configuración, transiciones y entradas; vendedor para vender; administrador o `seed_compartido` en farmacia para anular). No escribe saldos ni crea lotes vacíos: cada lote nace de una asignación positiva de la transición auditada (#130) o de una entrada por lote (#129).
+
+| Negocio | Lotes | De la transición de stock v1 | De entradas por presentación (F4) | Ventas nuevas (anuladas) |
+|---|---:|---:|---:|---:|
+| DEMO · Tienda | 20 | 16 | 4 (botella 500 ml, saco 25 kg) | 3 (1) |
+| DEMO · Ferretería | 30 | 26 | 4 (bolsa 500 g, galón) | 3 (1) |
+| DEMO · Farmacia | 30 | 25 | 5 (frasco 250 ml, caja x10) | 3 (1) |
+| **Total** | **80** | **67** | **13** | **9 (3)** |
+
+- **Distribución:** los productos v1 activos, ordenados por SKU, reciben su saldo *actual* repartido en 4 lotes (los cuatro primeros, de ~100 unidades) o 3. El primer lote concentra la mayor cantidad. Un producto de cada cuatro solo identifica el lote por código, sin fecha. La suma de los lotes es exactamente la existencia, sin sumarla dos veces.
+- **Fechas (relativas a la `fecha_base` del paso de catálogos, no renovables):** vencidos (−30, −7 y −1 días), próximos (+6, +12 y +20), vigentes (+150 a +260) y lejanos (+330 a +400). Así el stock físico difiere del vendible. Los lotes F4 de las entradas usan solo fechas vigentes.
+- **Configuración:** tienda y ferretería habilitan lotes y vencimientos con el servicio de configuración. Solo ocurre si su configuración sigue como la dejó B5 (versión 1); si la editaste, el paso se detiene sin sobrescribirla.
+- **Ventas y anulaciones:** 9 ventas con presentaciones y FEFO que cruzan lotes (por ejemplo 24 botellas, 8 galones o 12 frascos de 1 L); la primera de cada negocio se anula y vuelve a sus lotes originales. Las 40 ventas v1 y sus 10 anulaciones no se modifican.
+- **Homónimos:** los códigos de lote (`L1-DEMO-005`, `F4-L1`) se repiten entre negocios para comprobar el aislamiento.
+- **Si el saldo local no alcanza** el escenario (por ejemplo, alguien vendió o ajustó el stock), el paso se detiene, revierte todo y explica el motivo. No repone stock en silencio. Repetirlo no escribe ni restaura ediciones.
+
+Ejecutar los cuatro pasos de fase 4 desde `backend/` (después de la primera carga de la sección 2, con la misma contraseña local si es la primera vez):
+
+```powershell
+.\.venv\Scripts\python.exe manage.py seed_desarrollo --confirmar-desarrollo --ampliar-fase4
+```
+
+Con `--json`, el manifiesto agrega `ampliaciones` con la fecha base, los IDs y `aplicado_ahora` de cada paso. Repetir el comando no escribe nada. Los IDs se consultan por API o con `--json`; las pantallas siguen leyendo la API, no el manifiesto.
+
+Verificación (cada prueba prepara su propia base temporal):
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_inventario
+```
+
+Escenarios cubiertos: dependencias ausentes, primera carga (80 lotes, 200 productos y 40 ventas v1 intactos), actualización desde v1, repetición sin escrituras, conservación de cuentas/roles/claves y de ediciones locales, fallo intermedio con reversión total, configuración editada, saldo insuficiente, primera carga simultánea y la conciliación independiente de cantidades, versiones, dinero y vínculos con doble anulación, reintento tras respuesta perdida y ventas simultáneas del mismo producto.
