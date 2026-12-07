@@ -29,6 +29,7 @@ _CAMPOS_LOTE = {
     "entrada": {"lote_id", "codigo", "fecha_vencimiento", "cantidad"},
     "salida": {"lote_id", "cantidad"},
     "ajuste": {"lote_id", "codigo", "fecha_vencimiento", "stock_objetivo"},
+    "transicion": {"codigo", "fecha_vencimiento", "cantidad"},
 }
 
 
@@ -130,6 +131,8 @@ def _normalizar_lotes(tipo, lotes):
         if desconocidos:
             raise ValidationError({f"{ruta}.{campo}": mensaje for campo, mensaje in desconocidos.items()})
         tiene_id, tiene_codigo = fila.get("lote_id") is not None, fila.get("codigo") is not None
+        if tipo == "transicion" and not tiene_codigo:
+            raise ValidationError({f"{ruta}.codigo": "Indica el código del lote."})
         if tiene_id == tiene_codigo:
             raise ValidationError({f"{ruta}.lote_id": "Indica lote_id o codigo, nunca ambos."})
         if tiene_id and "fecha_vencimiento" in fila and fila["fecha_vencimiento"] is not None:
@@ -313,3 +316,26 @@ def aplicar_ajuste(movimiento, amp, producto):
     if sum(a["cantidad"] for a in asignaciones) != movimiento.cantidad:
         raise ValidationError({"stock_objetivo": "Los objetivos por lote no coinciden con el stock objetivo total."})
     return aplicar_asignaciones_lote(movimiento, asignaciones)
+
+
+def normalizar_lotes_devolucion(lotes):
+    """Forma de `{lote_id|codigo+fecha_vencimiento, cantidad}` en unidad base para una devolución histórica.
+
+    Los errores salen como `lotes.N.campo`; el llamador (anulación de venta) antepone su propia ruta,
+    por ejemplo `asignaciones_historicas.0.`.
+    """
+    return normalizar_ampliacion("entrada", lotes=lotes).lotes
+
+
+def aplicar_devolucion_historica(movimiento, producto, lotes):
+    """Desglosa la entrada de una anulación cuyo detalle original no tiene lotes.
+
+    El actor identifica lotes físicos: nunca se crea un lote genérico ni sin fecha cuando el producto la
+    exige. Deben sumar exactamente el delta del movimiento. Cada asignación queda marcada como
+    `devolucion_historica`. Llamar dentro de la transacción de la anulación, después del movimiento total.
+    """
+    amp = Ampliacion(lotes=lotes)
+    resueltos = resolver_lotes(amp, producto)
+    return aplicar_asignaciones_lote(movimiento, [
+        {"lote_id": lote_id, "cantidad": fila["valor"], "devolucion_historica": True} for fila, lote_id in resueltos
+    ])

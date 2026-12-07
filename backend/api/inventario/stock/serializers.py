@@ -23,11 +23,27 @@ class ExistenciaSerializer(serializers.ModelSerializer):
     cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True)
     stock_minimo = serializers.DecimalField(source="producto.stock_minimo", max_digits=14, decimal_places=3, read_only=True)
     bajo_minimo = serializers.SerializerMethodField()
+    control_lotes = serializers.BooleanField(source="producto.control_lotes", read_only=True)
+    vendible = serializers.SerializerMethodField()
+    no_vendible = serializers.SerializerMethodField()
 
     class Meta:
         model = Existencia
-        fields = ["id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version"]
+        fields = ["id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version",
+                  "control_lotes", "vendible", "no_vendible"]
         read_only_fields = fields
+
+    def _vendible(self, obj):
+        # Sin lotes, lo vendible es el stock físico; con lotes, la suma de lotes vigentes y sin fecha permitidos.
+        return obj.vendible_lotes if obj.producto.control_lotes else obj.cantidad
+
+    @extend_schema_field(serializers.DecimalField(max_digits=14, decimal_places=3))
+    def get_vendible(self, obj):
+        return format(self._vendible(obj), ".3f")
+
+    @extend_schema_field(serializers.DecimalField(max_digits=14, decimal_places=3))
+    def get_no_vendible(self, obj):
+        return format(obj.cantidad - self._vendible(obj), ".3f")
 
     @extend_schema_field(serializers.BooleanField)
     def get_bajo_minimo(self, obj):
