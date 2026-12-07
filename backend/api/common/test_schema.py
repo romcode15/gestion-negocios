@@ -69,6 +69,8 @@ class DocumentacionTests(SimpleTestCase):
             "/api/v1/negocios/{negocio_id}/existencias/{producto_id}/",
             "/api/v1/negocios/{negocio_id}/productos/{producto_id}/lotes/",
             "/api/v1/negocios/{negocio_id}/productos/{producto_id}/lotes/{lote_id}/",
+            "/api/v1/negocios/{negocio_id}/productos/{producto_id}/transicion-lotes/",
+            "/api/v1/negocios/{negocio_id}/vencimientos/",
             "/api/v1/negocios/{negocio_id}/ventas/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/",
             "/api/v1/negocios/{negocio_id}/ventas/productos/opciones/",
@@ -180,7 +182,8 @@ class DocumentacionTests(SimpleTestCase):
         for component, campos in {
             "CategoriaOpcion": {"id", "negocio_id", "nombre"},
             "ProductoOpcion": {"id", "negocio_id", "sku", "nombre", "unidad"},
-            "Existencia": {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version"},
+            "Existencia": {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version",
+                           "control_lotes", "vendible", "no_vendible"},
             "Movimiento": {"id", "negocio_id", "producto", "usuario", "tipo", "cantidad", "saldo_anterior", "saldo_posterior", "motivo", "clave_operacion", "creado_en",
                            "presentacion_id", "presentacion_nombre", "unidad_operacion", "cantidad_operacion",
                            "factor_conversion", "lotes"},

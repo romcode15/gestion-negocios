@@ -121,8 +121,6 @@ Todas salvo `disponibilidad_por_lotes` y `filtro_vendible` exigen `atomic()`. Se
 
 El producto debe tener ya `control_lotes=true`; estas primitivas no lo activan sobre stock previo. La asignación inicial y el saldo de los lotes de una transición son responsabilidad de #130.
 
-Pendiente en otros issues: `vencimientos/` y transición (#130), campos `vendible`/`no_vendible`/`control_lotes` de existencias.
-
 ## Movimientos y ajustes por lote · #129
 
 Implementado en `api/inventario/services.py::registrar_movimiento` (único punto de escritura de entradas, salidas y ajustes) y `api/inventario/ampliaciones.py` (forma del cuerpo, conversión, valores esperados y desglose). Conserva `POST movimientos/` y `POST ajustes/`, permisos separados, `clave_operacion` y los cuerpos F2: una solicitud F2 sobre un producto básico conserva huella, respuesta y snapshots nulos.
@@ -136,6 +134,28 @@ Orden de bloqueo: transacción → configuración compartida → producto → ex
 - Respuesta e historial agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes` (`{id,lote_id,codigo,fecha_vencimiento,cantidad,saldo_anterior,saldo_posterior}`).
 
 Pruebas: `api/inventario/tests/test_movimientos_lotes.py` (conversión, esperados/409, forma y rutas de error, rollback de última asignación, ajuste por objetivos, idempotencia, API y dos conexiones PostgreSQL).
+
+## Vencimientos, alertas y transición de stock previo · #130
+
+**Transición** (`api/inventario/transicion.py::transicionar_stock_a_lotes`, `POST productos/{id}/transicion-lotes/`, permiso `transicionar_lotes`). Identifica el saldo físico de un producto entre lotes sin aumentar el total ni escribir movimientos: crea el `TransicionLotes`, sus `AsignacionTransicionLote` y los lotes con `cantidad` y `version=1`, activa `control_lotes` (y `control_vencimiento` si se pide) y sube la versión de la existencia **una vez**. Orden de bloqueo: configuración compartida → producto → existencia → lotes. Conciliación: `Existencia.version = movimientos + transiciones` y suma de lotes = existencia.
+
+- Todos los campos son obligatorios: `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `clave_operacion`, `motivo`, `control_vencimiento` (booleano JSON) y `lotes` (`[]` si el saldo es cero). La suma debe ser exactamente la existencia; si no, 400 en `lotes`. Con vencimiento exigido, todas las fechas son obligatorias.
+- 409: versión, configuración o unidad esperadas distintas; clave ya usada por otro actor o con otro contenido; producto que ya tiene transición o lotes (política inmutable). Una repetición idéntica y autorizada devuelve 201 con la transición original, sin redistribuir ni comprobar el estado actual.
+- 400: negocio sin lotes o sin vencimientos habilitados, producto inactivo, lotes inválidos (`lotes.N.campo`).
+- 404 (vista): producto ajeno o inexistente. `GET` devuelve la transición (`transicionar_lotes` o `consultar_existencias`) o 404 si no existe.
+- Un producto creado ya con `control_lotes` y sin lotes puede completar su política por esta vía; una vez que existen lotes es inmutable.
+
+**Desde v1** (productos con saldo): ejecutar la transición por producto con la versión de existencia leída por API; el historial y las ventas anteriores no se modifican y el saldo no se ingresa de nuevo. Después, entradas, salidas y ajustes exigen `lotes` (#129). La carga de datos de desarrollo con 80 lotes pertenece a B12.
+
+**Alertas** (`GET vencimientos/`, permiso `consultar_existencias`): lotes del negocio. Sin `estado` devuelve próximos y vencidos con saldo, del más urgente al menos; `estado=vigente|proximo|vencido|sin_fecha` fija el estado, `producto_id` (debe ser del negocio), `search` (código, nombre o SKU) y `con_stock=false` (incluye lotes en cero). El día de corte (`America/Guayaquil`) y `dias_alerta_vencimiento` se fijan una vez por petición. `cantidad` es física y `vendible` descuenta lo vencido o sin fecha cuando el producto exige vencimiento. `existencias/` agrega `control_lotes`, `vendible` y `no_vendible` (física menos vendible; `cantidad` y `bajo_minimo` siguen siendo físicos).
+
+**FEFO** (`inventario.lotes.planificar_fefo`): vence primero la fecha más cercana, después los lotes sin fecha (solo si el producto no exige vencimiento) y el ID ascendente en empates. Una venta nunca descuenta vencidos; una salida manual sí, con motivo.
+
+**Anular una venta previa sin lotes tras la activación** (primitiva para B3, en `api/inventario/ampliaciones.py`): `normalizar_lotes_devolucion(lotes)` valida `{lote_id | codigo+fecha_vencimiento, cantidad}` en base y `aplicar_devolucion_historica(movimiento, producto, lotes)` desglosa la entrada de la anulación, marcando cada asignación como `devolucion_historica`. Deben sumar exactamente la cantidad base histórica; nunca crea un lote genérico ni sin fecha cuando el producto la exige. B3 antepone su ruta (`asignaciones_historicas.N.`) a los errores `lotes.N.campo` y pide el envío solo para los detalles requeridos. Restaurar un lote vencido no lo vuelve vendible.
+
+**Devolución a origen vencido**: `aplicar_asignaciones_lote` acepta devolver al lote original aunque hoy esté vencido; el vencimiento impide vender de nuevo, no conservar el stock.
+
+Pruebas: `api/inventario/tests/test_transicion.py` (servicio, API y dos conexiones PostgreSQL contra repetición, entrada y salida) y `api/inventario/vencimientos/tests/test_vencimientos.py` (fronteras con reloj controlado, umbral, permisos, IDs ajenos y existencias).
 
 ## Venta y anulación · #122
 

@@ -57,6 +57,12 @@ await fetch(`/api/v1/negocios/${negocioId}/productos/${productoId}/archivos/`, {
 
 En Swagger, el POST muestra un selector de archivo y los campos `tipo` y `clave_operacion`; la descarga del contenido ofrece el enlace para guardar el binario.
 
+## Transición a lotes y vencimientos · Issue #130
+
+`POST productos/{producto_id}/transicion-lotes/` (permiso `transicionar_lotes`) distribuye el saldo existente entre lotes sin aumentar el total: cuerpo con `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `clave_operacion`, `motivo`, `control_vencimiento` y `lotes` (`{codigo,fecha_vencimiento,cantidad}`, suma igual a la existencia; `[]` si es cero). 201 con `{id,negocio_id,producto_id,usuario,motivo,clave_operacion,cantidad,version_anterior,version_posterior,control_vencimiento,lotes,creado_en}`, también al repetir la misma solicitud. 409 por versión, configuración o unidad distinta, clave incompatible o producto ya transicionado. `GET` de la misma ruta (`transicionar_lotes` o `consultar_existencias`): 200 o 404 si no existe.
+
+`GET vencimientos/` (permiso `consultar_existencias`): lotes próximos y vencidos con saldo, del más urgente al menos; filtros `estado`, `producto_id`, `search`, `con_stock=false` y `page`. Usa el corte diario de `America/Guayaquil` y el umbral del negocio; `cantidad` es física y `vendible` descuenta lo vencido. `GET existencias/` y su detalle agregan `control_lotes`, `vendible` y `no_vendible`.
+
 ## Productos con atributos, presentaciones y códigos · Issue #125
 
 Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):
