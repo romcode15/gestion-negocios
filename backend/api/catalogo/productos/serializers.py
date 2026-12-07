@@ -340,3 +340,50 @@ class FiltrosProductosSerializer(FiltrosSerializer):
         if not Categoria.objects.filter(negocio_id=contexto.negocio.pk, pk=categoria_id).exists():
             raise serializers.ValidationError("Categoría no disponible.")
         return categoria_id
+
+
+class PresentacionOperacionSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+    factor = serializers.DecimalField(max_digits=18, decimal_places=6, read_only=True)
+    codigo_barras = serializers.CharField(source="codigo_operacion", read_only=True, allow_null=True)
+
+
+class SaldoOperacionSerializer(serializers.Serializer):
+    cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True,
+                                        help_text="Stock físico en unidad base.")
+    vendible = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True,
+                                        help_text="Físico menos lotes vencidos o sin fecha cuando exige vencimiento.")
+    no_vendible = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True)
+    version = serializers.IntegerField(read_only=True, help_text="Versión de la existencia para ajustes.")
+
+
+class ProductoOperacionSerializer(serializers.Serializer):
+    """Lo necesario para registrar una entrada, salida o ajuste; sin precios, archivos ni atributos."""
+
+    id = serializers.IntegerField(read_only=True)
+    negocio_id = serializers.IntegerField(read_only=True)
+    sku = serializers.CharField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+    unidad = serializers.CharField(read_only=True)
+    control_lotes = serializers.BooleanField(read_only=True)
+    control_vencimiento = serializers.BooleanField(read_only=True)
+    codigo_barras = serializers.CharField(source="codigo_operacion", read_only=True, allow_null=True)
+    configuracion_version = serializers.SerializerMethodField()
+    unidades_operacion = serializers.ListField(child=serializers.CharField(), read_only=True)
+    presentaciones = PresentacionOperacionSerializer(source="presentaciones_operacion", many=True, read_only=True)
+    existencia = serializers.SerializerMethodField()
+
+    def get_configuracion_version(self, producto) -> int:
+        return producto.configuracion.version if producto.configuracion else 0
+
+    @extend_schema_field(SaldoOperacionSerializer)
+    def get_existencia(self, producto):
+        # Físico: la existencia (igual que existencias/); vendible: lotes no vencidos o el físico sin lotes.
+        disponibilidad, existencia = producto.disponibilidad, producto.existencia_operacion
+        cantidad = existencia.cantidad if existencia else disponibilidad["fisica"]
+        vendible = min(disponibilidad["vendible"], cantidad)
+        return SaldoOperacionSerializer({
+            "cantidad": cantidad, "vendible": vendible, "no_vendible": cantidad - vendible,
+            "version": existencia.version if existencia else 0,
+        }).data

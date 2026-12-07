@@ -52,6 +52,9 @@ class ExistenciaSerializer(serializers.ModelSerializer):
 
 class FiltrosExistenciasSerializer(FiltrosProductosSerializer):
     bajo_minimo = serializers.ChoiceField(choices=["true", "false"], required=False)
+    # Existencias conserva los filtros F2 (#127): los de catálogo F4 no aplican aquí y se rechazan como
+    # parámetros desconocidos en lugar de llegar al selector.
+    marca_id = fabricante_id = control_lotes = control_vencimiento = codigo_barras = None
 
     def validate_bajo_minimo(self, value):
         return value == "true"
