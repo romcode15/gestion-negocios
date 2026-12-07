@@ -13,6 +13,8 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from api.common.access import resolver_contexto_negocio
 from ventas.decimales import validar_decimal
+from catalogo.unidades import CODIGOS_UNIDAD
+from inventario.operaciones import MAX_ENTERO_API
 
 
 class ConflictoVenta(APIException):
@@ -109,3 +111,41 @@ def huella_anulacion(usuario_id, venta_id, motivo):
 
 def huella_movimiento_venta(usuario_id, detalle_id, operacion):
     return _huella({"actor": usuario_id, "detalle_id": detalle_id, "operacion": operacion})
+
+
+def normalizar_entero(valor, *, campo, minimo=1):
+    if type(valor) is not int or not minimo <= valor <= MAX_ENTERO_API:
+        raise ValidationError({campo: "Envía un entero JSON seguro dentro del rango permitido."})
+    return valor
+
+
+def normalizar_unidad(valor, *, campo):
+    if not isinstance(valor, str) or valor not in CODIGOS_UNIDAD:
+        raise ValidationError({campo: "Selecciona una unidad válida."})
+    return valor
+
+
+def huella_venta_f4(vendedor_id, detalles, observaciones, configuracion_version):
+    return _huella({
+        "version": 2, "actor": vendedor_id, "observaciones": observaciones,
+        "configuracion_version_esperada": configuracion_version,
+        "detalles": [{
+            "producto_id": l["producto_id"], "cantidad": format(l["cantidad"], ".3f"),
+            "precio_unitario_esperado": format(l["precio_unitario_esperado"], ".2f"),
+            "presentacion_id": l.get("presentacion_id"), "unidad_esperada": l.get("unidad_esperada"),
+            "factor_esperado": format(l["factor_esperado"], ".6f") if l.get("factor_esperado") is not None else None,
+        } for l in sorted(detalles, key=lambda f: f["producto_id"])],
+    })
+
+
+def huella_anulacion_f4(usuario_id, venta_id, motivo, asignaciones):
+    return _huella({
+        "version": 2, "actor": usuario_id, "venta_id": venta_id, "motivo": motivo,
+        "asignaciones_historicas": [{
+            "detalle_id": f["detalle_id"], "lotes": sorted([
+                {"lote_id": l["lote_id"], "codigo": l["codigo"],
+                 "fecha_vencimiento": l["fecha_vencimiento"].isoformat() if l["fecha_vencimiento"] else None,
+                 "cantidad": format(l["valor"], ".3f")} for l in f["lotes"]
+            ], key=lambda l: (l["lote_id"] or 0, l["codigo"] or "")),
+        } for f in sorted(asignaciones, key=lambda f: f["detalle_id"])],
+    })

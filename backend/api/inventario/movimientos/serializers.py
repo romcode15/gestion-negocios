@@ -80,23 +80,25 @@ class StockObjetivoSerializerField(serializers.Field):
 
 
 class AsignacionLoteSerializer(serializers.ModelSerializer):
+    origen_asignacion_id = serializers.IntegerField(read_only=True, allow_null=True)
     cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
     saldo_anterior = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
     saldo_posterior = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)
 
     class Meta:
         model = AsignacionMovimientoLote
-        fields = ["id", "lote_id", "codigo", "fecha_vencimiento", "cantidad", "saldo_anterior", "saldo_posterior"]
+        fields = ["id", "lote_id", "codigo", "fecha_vencimiento", "cantidad", "saldo_anterior", "saldo_posterior",
+                  "origen_asignacion_id", "devolucion_historica"]
         read_only_fields = fields
 
 
 class MovimientoSerializer(serializers.ModelSerializer):
     producto = ProductoOpcionSerializer(read_only=True)
-    presentacion_id = serializers.IntegerField(read_only=True)
+    presentacion_id = serializers.IntegerField(read_only=True, allow_null=True)
     cantidad_operacion = serializers.DecimalField(
-        max_digits=14, decimal_places=3, coerce_to_string=True, read_only=True)
+        max_digits=14, decimal_places=3, coerce_to_string=True, read_only=True, allow_null=True)
     factor_conversion = serializers.DecimalField(
-        max_digits=18, decimal_places=6, coerce_to_string=True, read_only=True)
+        max_digits=18, decimal_places=6, coerce_to_string=True, read_only=True, allow_null=True)
     lotes = AsignacionLoteSerializer(source="asignaciones_lote", many=True, read_only=True)
     usuario = UsuarioSerializer(read_only=True)
     cantidad = serializers.DecimalField(max_digits=14, decimal_places=3, coerce_to_string=True)

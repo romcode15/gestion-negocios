@@ -28,7 +28,7 @@ detalle, anulación y vínculos y prepara `registrar_venta`, `listar_ventas` y
 predefinidos. La base F4 agrega los nueve siguientes, como se explica más abajo.
 Conserva roles personalizados y permisos de plataforma.
 No asumir IDs fijos del catálogo de permisos ni usar las cuentas mock en Django.
-Las siete operaciones de ventas están implementadas y aparecen en Swagger.
+Las operaciones de ventas están implementadas y aparecen en Swagger.
 
 El servicio de confirmación B2 (#81) ya está implementado para su consumo por
 los módulos HTTP, junto con `ventas.services.anulacion.anular_venta` de B7.
@@ -43,11 +43,17 @@ PostgreSQL temporal:
 POST `ventas/` responde 201 al confirmar o repetir una venta autorizada.
 POST `ventas/{venta_id}/anulacion/` responde 200 al anular o repetir su anulación.
 
+Las ampliaciones de ventas de fase 4 (#122) incorporan presentaciones, descuento
+de cantidad base, FEFO y devolución al lote original. Las ventas anteriores
+mantienen sus datos y sus claves de reintento. Consultar
+[ventas F4 y comprobación manual](VENTAS_FASE4.md), incluido el procedimiento
+para anular una venta histórica cuyo producto comenzó a controlar lotes.
+
 ## Base técnica de fase 4 · #121
 
 Después de actualizar `dev`, ejecutar el mismo `manage.py migrate` del inicio. Las migraciones `catalogo.0002_base_fase4`, `catalogo.0003_configuracion_inicial`, `inventario.0002_base_fase4`, `ventas.0002_base_fase4` y `accesos.0004_permisos_fase4` agregan configuración básica, catálogos opcionales, presentaciones/archivos privados, lotes y snapshots sin reemplazar datos existentes. Los administradores predefinidos reciben **28 permisos**; los roles personalizados del seeder mantienen sus permisos mínimos.
 
-Las capacidades empiezan deshabilitadas y los productos/ventas anteriores conservan unidades, cantidades, precios, huellas e historial. Esta base publica modelos y primitivas internas; las APIs nuevas se implementan en #124 y siguientes, no aparecen todavía como endpoints ficticios en Swagger. Imports, firmas, propiedad y pruebas: [guía backend F4](fase4.md).
+Las capacidades empiezan deshabilitadas y los productos/ventas anteriores conservan unidades, cantidades, precios, huellas e historial. Sobre esta base, #124–#126 y #128–#130 agregan las APIs de catálogo e inventario ampliados, y #122 incorpora ventas por presentación/lote. Swagger documenta las rutas implementadas. Imports, firmas, estado, propiedad y pruebas: [guía backend F4](fase4.md).
 
 El almacenamiento privado usa `backend/private_media/`, excluido de Git, o una ruta absoluta en `DJANGO_PRIVATE_MEDIA_ROOT`. No agregar un servidor público de MEDIA. Los uploads/descargas autenticadas y validación del contenido se implementan en #126. El seeder v1 se conserva; sus pasos futuros usan `desarrollo.ampliaciones.aplicar_paso` y no requieren resetear la base local.
 

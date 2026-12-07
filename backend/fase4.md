@@ -2,7 +2,7 @@
 
 ## Estado y referencias
 
-La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las API funcionales siguen siendo las fases 1–3: las rutas nuevas de configuración, catálogo ampliado y lotes se implementan en #124 y siguientes. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
+La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las ampliaciones #124–#126 y #128–#130 incorporan configuración, catálogo, archivos privados, inventario por lotes y vencimientos; #122 agrega ventas y devoluciones con esos datos. Swagger refleja las rutas implementadas. El cierre #123 sigue pendiente de #127 y #131. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
 
 Leer [README](README.md), [API](API.md), [modelo vigente](MODELOS.md), [seeder](SEED_DESARROLLO.md) y [flujo GitHub](../guiagithub.md). PR hacia `dev`; una rama por issue. La revisión/integración del contrato precede a la rama B2.
 
@@ -171,6 +171,23 @@ anular_venta(contexto, venta_id, *, clave_operacion, motivo,
 Leer el apartado de venta del contrato común antes de cambiar DetalleVenta, huellas o vínculos. Cantidad operativa determina importe; cantidad base determina stock. Una línea → un movimiento total → varias asignaciones de lote. Confirmación siempre FEFO, anulación siempre origen original; devolución histórica exige la asignación verificada del contrato y queda marcada como tal. Nunca llamar registrar_movimiento como usuario con permiso manual ficticio para vender: usar primitivas internas desde el servicio de ventas autorizado.
 
 Idempotencia reconoce solo la constraint que representa la colisión esperada; no convertir todos los IntegrityError en 409. El rollback del savepoint precede a conciliar la operación ganadora. Revalidar acceso después de espera por unicidad, incluso en replay. No usar precio, nombre o factor actual para devolver una venta confirmada.
+
+### APIs y lecturas implementadas
+
+`ventas/services/fase4.py` normaliza los campos nuevos y prepara conversión y
+FEFO usando `catalogo.unidades` e `inventario.lotes`. `devoluciones.py` identifica
+el origen y valida las devoluciones históricas. Confirmación/anulación conservan
+sus firmas anteriores y agregan los parámetros opcionales documentados arriba.
+No se agregan migraciones ni se reescriben detalles o huellas v1.
+
+Las opciones de venta exponen stock **vendible**, configuración, presentaciones
+y código de barras. El detalle agrega snapshots, asignaciones originales y
+`requiere_asignacion_historica`; el historial de movimientos muestra el origen de
+cada devolución. La nueva ruta de opciones de devolución exige solo
+`anular_venta`, filtra por venta/detalle/producto/negocio y no expone saldos.
+
+Ver [guía operativa y ejemplos](VENTAS_FASE4.md). La ampliación de datos de B12
+(#131) y el cierre B4 (#123) conservan su alcance y dependencias.
 
 ## Almacenamiento privado
 

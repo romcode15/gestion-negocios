@@ -77,6 +77,7 @@ class DocumentacionTests(SimpleTestCase):
             "/api/v1/negocios/{negocio_id}/ventas/productos/{producto_id}/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/anulacion/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/movimientos/",
+            "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/lotes-devolucion/opciones/",
         })
         components = schema["components"]["schemas"]
         request = components["CrearUsuarioRequest"]["properties"]
@@ -107,6 +108,17 @@ class DocumentacionTests(SimpleTestCase):
 
     def test_esquema_valido_sin_advertencias(self):
         call_command("spectacular", validate=True, fail_on_warn=True, stdout=StringIO(), stderr=StringIO())
+
+    def test_snapshots_y_origen_sin_datos_documentan_null(self):
+        componentes = APIClient().get("/api/schema/?format=json").data["components"]["schemas"]
+        for nombre, campos in {
+            "Movimiento": ["presentacion_id", "cantidad_operacion", "factor_conversion"],
+            "AsignacionLote": ["origen_asignacion_id"],
+            "DetalleVenta": ["presentacion_id", "presentacion_nombre"],
+        }.items():
+            for campo in campos:
+                with self.subTest(componente=nombre, campo=campo):
+                    self.assertTrue(componentes[nombre]["properties"][campo]["nullable"])
 
     def test_contrato_completo_fase2_solicitudes_respuestas_y_opciones(self):
         schema = APIClient().get("/api/schema/?format=json").data
@@ -209,11 +221,12 @@ class DocumentacionTests(SimpleTestCase):
             "productos/{producto_id}/": {"get": ("VentaProductoOpcion", False, set(), None)},
             "": {
                 "get": ("VentaResumen", True, {"search", "estado", "desde", "hasta", "page"}, None),
-                "post": ("VentaDetalle", False, set(), {"clave_operacion", "observaciones", "detalles"}),
+                "post": ("VentaDetalle", False, set(), {"clave_operacion", "observaciones", "detalles", "configuracion_version_esperada"}),
             },
             "{venta_id}/": {"get": ("VentaDetalle", False, set(), None)},
-            "{venta_id}/anulacion/": {"post": ("VentaDetalle", False, set(), {"clave_operacion", "motivo"})},
+            "{venta_id}/anulacion/": {"post": ("VentaDetalle", False, set(), {"clave_operacion", "motivo", "asignaciones_historicas"})},
             "{venta_id}/movimientos/": {"get": ("MovimientoVenta", True, {"page"}, None)},
+            "{venta_id}/lotes-devolucion/opciones/": {"get": ("LoteDevolucion", True, {"detalle_id", "search", "page"}, None)},
         }
         for ruta, metodos in casos.items():
             path = schema["paths"][prefix + ruta]
@@ -246,24 +259,24 @@ class DocumentacionTests(SimpleTestCase):
                     else:
                         body = resolver(op["requestBody"]["content"]["application/json"]["schema"])
                         self.assertEqual(set(body["properties"]), entrada)
-                        self.assertEqual(set(body["required"]), entrada - {"observaciones"})
+                        self.assertEqual(set(body["required"]), entrada - {"observaciones", "configuracion_version_esperada", "asignaciones_historicas"})
                         self.assertEqual(body["properties"]["clave_operacion"]["format"], "uuid")
                         if not ruta:
                             linea = resolver(body["properties"]["detalles"]["items"])
-                            self.assertEqual(set(linea["properties"]), {"producto_id", "cantidad", "precio_unitario_esperado"})
-                            self.assertEqual(set(linea["required"]), set(linea["properties"]))
+                            self.assertEqual(set(linea["properties"]), {"producto_id", "cantidad", "precio_unitario_esperado", "presentacion_id", "unidad_esperada", "factor_esperado"})
+                            self.assertEqual(set(linea["required"]), {"producto_id", "cantidad", "precio_unitario_esperado"})
                             self.assertEqual(linea["properties"]["producto_id"]["type"], "integer")
                             for campo in ("cantidad", "precio_unitario_esperado"):
                                 self.assertEqual(linea["properties"][campo]["type"], "string")
 
         for nombre, campos, decimales in [
-            ("VentaProductoOpcion", {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible"},
+            ("VentaProductoOpcion", {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible", "control_lotes", "control_vencimiento", "codigo_barras", "configuracion_version", "presentaciones"},
              {"precio_venta", "disponible"}),
             ("VentaResumen", {"id", "negocio_id", "estado", "total", "vendedor", "creado_en"}, {"total"}),
             ("VentaDetalle", {"id", "negocio_id", "estado", "total", "vendedor", "creado_en", "clave_operacion",
-                              "observaciones", "detalles", "anulacion"}, {"total"}),
-            ("DetalleVenta", {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal"},
-             {"cantidad", "precio_unitario", "subtotal"}),
+                              "observaciones", "detalles", "anulacion", "requiere_asignacion_historica"}, {"total"}),
+            ("DetalleVenta", {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal", "cantidad_base", "factor_conversion", "presentacion_id", "presentacion_nombre", "origen_stock", "lotes"},
+             {"cantidad", "precio_unitario", "subtotal", "cantidad_base", "factor_conversion"}),
             ("AnulacionVenta", {"id", "usuario", "motivo", "clave_operacion", "creado_en"}, set()),
             ("MovimientoVenta", {"detalle_id", "operacion", "movimiento"}, set()),
         ]:

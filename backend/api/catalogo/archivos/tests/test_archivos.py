@@ -307,8 +307,6 @@ class FallosYLimpiezaTests(BaseArchivos):
         ajeno = self.raiz / "otra-app" / "dato.bin"
         ajeno.parent.mkdir()
         ajeno.write_bytes(b"x")
-        enlace = self.raiz / "objetos" / "enlace.bin"
-        enlace.symlink_to(ajeno)
         for ruta in (ruta_vigente, huerfano, staging, ajeno):
             self.envejecer(ruta)
         salida = StringIO()
@@ -317,11 +315,28 @@ class FallosYLimpiezaTests(BaseArchivos):
         self.assertTrue(huerfano.exists() and staging.exists())
         call_command("limpiar_archivos_privados", "--confirmar", stdout=StringIO())
         self.assertFalse(huerfano.exists() or staging.exists())
-        self.assertTrue(ruta_vigente.exists() and reciente.exists() and ajeno.exists() and enlace.is_symlink())
+        self.assertTrue(ruta_vigente.exists() and reciente.exists() and ajeno.exists())
         call_command("limpiar_archivos_privados", "--confirmar", stdout=salida)
         self.assertIn("Eliminados 0 de 0", salida.getvalue())
         with self.assertRaises(CommandError):
             call_command("limpiar_archivos_privados", "--horas", "1")
+
+    def test_limpieza_no_sigue_ni_borra_enlaces_simbolicos(self):
+        self.cargar()
+        ajeno = self.raiz / "otra-app" / "dato.bin"
+        ajeno.parent.mkdir()
+        ajeno.write_bytes(b"x")
+        enlace = self.raiz / "objetos" / "enlace.bin"
+        try:
+            enlace.symlink_to(ajeno)
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows requiere permiso de enlaces simbólicos para este caso.")
+            raise
+        self.envejecer(ajeno)
+        call_command("limpiar_archivos_privados", "--confirmar", stdout=StringIO())
+        self.assertTrue(enlace.is_symlink())
+        self.assertEqual(ajeno.read_bytes(), b"x")
 
     def test_clave_interna_usa_barras_y_limpieza_respeta_registros_con_barra_invertida(self):
         registro = self.cargar()
