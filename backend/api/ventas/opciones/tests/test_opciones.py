@@ -13,7 +13,10 @@ from tests.support.api import crear_rol
 from tests.support.factories import crear_dos_negocios
 from tests.support.fase3 import crear_producto_venta_prueba, crear_venta_confirmada_prueba
 
-CAMPOS = {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible"}
+CAMPOS = {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible",
+          "control_lotes", "control_vencimiento", "codigo_barras", "configuracion_version", "presentaciones"}
+AMPLIACION_BASICA = {"control_lotes": False, "control_vencimiento": False, "codigo_barras": None,
+                    "configuracion_version": 0, "presentaciones": []}
 
 
 def opciones_url(negocio_id):
@@ -97,11 +100,11 @@ class ListadoOpcionesTests(BaseOpcionesVenta):
         self.assertTrue(all(set(o) == CAMPOS for o in opciones))
         self.assertEqual(opciones, [
             {"id": self.agua.pk, "negocio_id": self.negocio.pk, "sku": "AGUA-1", "nombre": "Agua mineral",
-             "unidad": "unidad", "precio_venta": "0.50", "disponible": "5.000"},
+             "unidad": "unidad", "precio_venta": "0.50", "disponible": "5.000", **AMPLIACION_BASICA},
             {"id": self.queso.pk, "negocio_id": self.negocio.pk, "sku": "QUESO-KG", "nombre": "Queso fresco",
-             "unidad": "kg", "precio_venta": "7.90", "disponible": "1.250"},
+             "unidad": "kg", "precio_venta": "7.90", "disponible": "1.250", **AMPLIACION_BASICA},
             {"id": self.agotado.pk, "negocio_id": self.negocio.pk, "sku": "JUGO-1", "nombre": "Jugo",
-             "unidad": "unidad", "precio_venta": "0.00", "disponible": "0.000"},
+             "unidad": "unidad", "precio_venta": "0.00", "disponible": "0.000", **AMPLIACION_BASICA},
         ])
 
     def test_excluye_inactivos_categoria_inactiva_y_otro_negocio(self):
@@ -145,7 +148,8 @@ class ListadoOpcionesTests(BaseOpcionesVenta):
             crear_producto_venta_prueba(self.negocio, usuario=self.tienda.administrador, saldo=Decimal(i),
                                         categoria=self.bebidas)
         contexto = resolver_contexto_negocio(self.tienda.administrador, self.negocio.pk)
-        with self.assertNumQueries(1):
+        # Productos con saldo y un prefetch de presentaciones, sin N+1.
+        with self.assertNumQueries(2):
             datos = VentaProductoOpcionSerializer(opciones_para_vender(contexto), many=True).data
         self.assertEqual(len(datos), 9)
 
@@ -168,7 +172,7 @@ class DetalleOpcionTests(BaseOpcionesVenta):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data, {"id": self.agotado.pk, "negocio_id": self.negocio.pk, "sku": "JUGO-1",
                                          "nombre": "Jugo", "unidad": "unidad", "precio_venta": "0.00",
-                                         "disponible": "0.000"})
+                                         "disponible": "0.000", **AMPLIACION_BASICA})
 
     def test_inactivo_ajeno_o_inexistente_404(self):
         for producto_id in (self.inactivo.pk, self.en_archivada.pk, self.ajeno.pk, 999999):

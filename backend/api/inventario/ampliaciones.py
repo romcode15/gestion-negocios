@@ -6,7 +6,7 @@ Los errores usan rutas planas (`lotes.1.cantidad`) porque el manejador común no
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
@@ -16,6 +16,7 @@ from catalogo.unidades import CODIGOS_UNIDAD, convertir_a_base
 from catalogo.validacion import MAX_ENTERO_SEGURO, texto_limpio
 from inventario.lotes import aplicar_asignaciones_lote, bloquear_saldos_lote, obtener_o_crear_lote
 from inventario.operaciones import validar_rango_cantidad
+from ventas.decimales import validar_decimal
 
 from .exceptions import ConflictoInventario
 
@@ -90,7 +91,14 @@ def _decimal(valor, campo, *, escala, positivo=False, no_negativo=False):
         raise ValidationError({campo: "Debe ser positivo."})
     if no_negativo and valor < 0:
         raise ValidationError({campo: "Debe ser mayor o igual a cero."})
-    return valor.quantize(escala)
+    try:
+        validar_decimal(valor.copy_abs(), campo=campo, digitos=18 if escala == _ESCALA_FACTOR else 14,
+                        escala=escala_digitos(escala))
+    except DjangoValidationError as error:
+        raise ValidationError(error.message_dict) from error
+    with localcontext() as contexto:
+        contexto.prec = 48
+        return valor.quantize(escala)
 
 
 def escala_digitos(escala):

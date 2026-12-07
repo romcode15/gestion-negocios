@@ -210,9 +210,9 @@ class BaseVentasTests(TestCase):
         self.assertEqual(set(resumen), {"id", "negocio_id", "estado", "total", "vendedor", "creado_en"})
         self.assertEqual(resumen["total"], "5.01")
         detalle = VentaDetalleSerializer(venta).data
-        self.assertEqual(set(detalle), set(resumen) | {"clave_operacion", "observaciones", "detalles", "anulacion"})
+        self.assertEqual(set(detalle), set(resumen) | {"clave_operacion", "observaciones", "detalles", "anulacion", "requiere_asignacion_historica"})
         self.assertIsNone(detalle["anulacion"])
-        self.assertEqual(set(detalle["detalles"][0]), {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal"})
+        self.assertEqual(set(detalle["detalles"][0]), {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal", "cantidad_base", "factor_conversion", "presentacion_id", "presentacion_nombre", "origen_stock", "lotes"})
         anulada = VentaDetalleSerializer(self.tienda.venta_anulada).data
         self.assertEqual(set(anulada["anulacion"]), {"id", "usuario", "motivo", "clave_operacion", "creado_en"})
         self.assertNotIn("huella_solicitud", str(detalle))
@@ -221,8 +221,9 @@ class BaseVentasTests(TestCase):
         self.assertEqual(set(MovimientoVentaSerializer(vinculo).data), {"detalle_id", "operacion", "movimiento"})
         producto = self.tienda.producto
         opcion = VentaProductoOpcionSerializer(dict(id=producto.pk, negocio_id=producto.negocio_id, sku=producto.sku,
-                   nombre=producto.nombre, unidad=producto.unidad, precio_venta=producto.precio_venta, disponible=Decimal("0.000"))).data
-        self.assertEqual(set(opcion), {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible"})
+                   nombre=producto.nombre, unidad=producto.unidad, precio_venta=producto.precio_venta, disponible=Decimal("0.000"),
+                   control_lotes=False, control_vencimiento=False, codigo_barras=None, configuracion_version=0, presentaciones_venta=[])).data
+        self.assertEqual(set(opcion), {"id", "negocio_id", "sku", "nombre", "unidad", "precio_venta", "disponible", "control_lotes", "control_vencimiento", "codigo_barras", "configuracion_version", "presentaciones"})
         self.assertEqual((opcion["precio_venta"], opcion["disponible"]), ("2.50", "0.000"))
         for clase in (VentaDetalleSerializer, DetalleVentaSerializer):
             self.assertTrue(all(campo.read_only for campo in clase().fields.values()))
