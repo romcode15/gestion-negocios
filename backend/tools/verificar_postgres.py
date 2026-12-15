@@ -15,6 +15,20 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 
+def conservar_diagnostico(logfile):
+    """Conserva el log local de PostgreSQL si falla una ejecución; no imprime su contenido."""
+    if not logfile.is_file():
+        return
+    try:
+        with tempfile.NamedTemporaryFile(prefix="gestion-postgres-error-", suffix=".log", delete=False) as destino:
+            with logfile.open("rb") as origen:
+                shutil.copyfileobj(origen, destino)
+            nombre = destino.name
+        print(f"Diagnóstico PostgreSQL local: {nombre}", file=sys.stderr, flush=True)
+    except OSError:
+        print("No se pudo conservar el diagnóstico PostgreSQL local.", file=sys.stderr, flush=True)
+
+
 def verificar_seed_desarrollo(backend, env):
     """Verifica v1, amplía F4 y comprueba HTTP, conservación y replay en procesos separados."""
     frontend = backend.parent / "frontend"
@@ -218,9 +232,13 @@ def main():
                         help="Con --integracion-frontend, mantener Vite/Django temporal para revisión en navegador.")
     parser.add_argument("--seed-desarrollo", action="store_true",
                         help="Verificar v1 y F4 (80 lotes), conservación, replay y cliente HTTP del frontend.")
+    parser.add_argument("--procesos", type=int, default=1,
+                        help="Procesos Django para la suite (1–8); cada proceso usa su propia base temporal.")
     parser.add_argument("test_labels", nargs="*",
                         help="Etiquetas Django opcionales; sin etiquetas se ejecuta toda la suite.")
     options = parser.parse_args()
+    if not 1 <= options.procesos <= 8:
+        parser.error("--procesos debe estar entre 1 y 8.")
     if options.revision_visual and not options.integracion_frontend:
         parser.error("--revision-visual requiere --integracion-frontend.")
     suffix = ".exe" if os.name == "nt" else ""
@@ -262,6 +280,10 @@ def main():
         def django(*args):
             subprocess.run([sys.executable, "manage.py", *args], cwd=backend, env=env, check=True)
 
+        def checkpoint():
+            pg("psql", "-h", env["DB_HOST"], "-p", port, "-U", env["DB_USER"],
+               "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", "CHECKPOINT")
+
         started = False
         try:
             pg("initdb", "-D", data, "-U", env["DB_USER"], "--auth=scram-sha-256",
@@ -275,16 +297,29 @@ def main():
             django("migrate", "--noinput")
             django("makemigrations", "--check", "--dry-run")
             django("spectacular", "--validate", "--fail-on-warn", "--file", str(folder / "openapi.yaml"))
-            django("test", *options.test_labels, "--noinput", "--verbosity", "2")
+            # La instancia completa se elimina en finally. Evitar un DROP DATABASE
+            # redundante de Django en medio del flujo, conservando fsync y una
+            # comprobación explícita del checkpoint antes de seguir con HTTP.
+            django("test", *options.test_labels, "--noinput", "--keepdb", "--parallel", str(options.procesos), "--verbosity", "2")
+            checkpoint()
             if options.integracion_frontend:
                 verificar_frontend(backend, env, options.revision_visual)
             # Después de la conciliación F1–F3, que espera solo sus propias ventas.
             if options.seed_desarrollo:
                 verificar_seed_desarrollo(backend, env)
+            checkpoint()
         finally:
-            # Si start falla después de arrancar, detener también ese proceso.
-            if started or (data / "postmaster.pid").exists():
-                pg("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
+            fallo = sys.exc_info()[0] is not None
+            try:
+                # Si start falla después de arrancar, detener también ese proceso.
+                if started or (data / "postmaster.pid").exists():
+                    pg("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
+            except BaseException:
+                fallo = True
+                raise
+            finally:
+                if fallo:
+                    conservar_diagnostico(logfile)
 
 
 if __name__ == "__main__":

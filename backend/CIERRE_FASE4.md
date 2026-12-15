@@ -61,12 +61,22 @@ estos comandos temporales: el verificador crea sus credenciales, instancia,
 puertos, base y raíz privada. Para trabajar con Django normalmente sí se usa el
 `.env` y el [procedimiento del seeder](SEED_DESARROLLO.md).
 
+Para ejecutar la suite con dos procesos, agregar `--procesos 2` al comando
+integral. El valor por defecto es 1; el rango es 1–8. Django aísla los datos
+de cada proceso en una base propia dentro de la misma instancia descartable.
+
 ## Aislamiento y orden de ejecución
 
 `tools/verificar_postgres.py` configura `DB_NAME`, usuario, contraseña, host y
 puerto propios, `DJANGO_SECRET_KEY` aleatoria y `DJANGO_PRIVATE_MEDIA_ROOT` dentro
 de su carpeta temporal. Aplica migraciones desde cero, comprueba que no falten
 migraciones y valida OpenAPI. La instancia y sus archivos se eliminan al finalizar.
+Dentro de esa instancia, Django usa `--keepdb`: la base de tests no se borra en
+medio del flujo ni se reutiliza entre ejecuciones, porque cada instancia es nueva.
+Se exige un `CHECKPOINT` real antes de continuar con HTTP y al terminar; no se
+deshabilita `fsync`. Si falla una ejecución, se conserva un diagnóstico local en
+la carpeta temporal del sistema antes de eliminar la instancia, sin imprimir su
+contenido ni publicarlo en GitHub.
 La prueba del comando ampliado también usa storage propio cuando se ejecuta
 directamente con `manage.py test`.
 
