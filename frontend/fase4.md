@@ -26,6 +26,15 @@ Tipos nuevos: ConfiguracionProductos, UnidadDisponible, Marca, Fabricante, Defin
 
 La lista de opciones sigue paginada, con dos elementos. Los selectores deben recorrer/cargar páginas, no asumir que dos resultados son todo el catálogo. Las definiciones de atributos y las opciones necesarias para validar un formulario se cargan completas, con límite del contrato y cancelación. Un listado administrativo requiere su permiso; los selectores usan rutas de opciones operativas.
 
+Para inventario, B8 (#127) publica `GET productos/opciones/{producto_id}/` con
+`registrar_entrada|registrar_salida|ajustar_inventario`. Henry debe tipar su
+`ProductoOperacion` y su función en #132: política de lotes, configuración,
+unidades compatibles, presentaciones y existencia física/vendible/versionada;
+sin precios ni permiso de listado. Usarla al seleccionar producto y antes de
+preparar la escritura. Está incluida en el [contrato común](../fase4.md#lotes-disponibilidad-y-transición)
+y en el recorrido HTTP del cierre #123. Para ventas, usar las opciones propias
+de `ventas/productos/`; para crear/editar, las de catálogo de cada campo.
+
 ## Componentes y modales · Henry
 
 Ampliar `src/components/ui/FormModal.tsx`, controles y feedback existentes. Los componentes de dominio reciben datos/acciones tipadas; no conceden permisos ni calculan FEFO. Mantener etiquetas, foco inicial/restauración, Escape y bloqueo durante envío; mostrar error por campo y resumen accesible cuando corresponda.

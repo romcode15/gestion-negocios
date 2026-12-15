@@ -55,6 +55,14 @@ Después de actualizar `dev`, ejecutar el mismo `manage.py migrate` del inicio. 
 
 Las capacidades empiezan deshabilitadas y los productos/ventas anteriores conservan unidades, cantidades, precios, huellas e historial. Sobre esta base, #124–#126 y #128–#130 agregan las APIs de catálogo e inventario ampliados, y #122 incorpora ventas por presentación/lote. Swagger documenta las rutas implementadas. Imports, firmas, estado, propiedad y pruebas: [guía backend F4](fase4.md).
 
+El [cierre backend de fase 4 · #123](CIERRE_FASE4.md) reúne el flujo HTTP real,
+permisos mínimos, archivos privados, auditoría de inventario/ventas y preparación
+desde una copia limpia. `--seed-desarrollo` ahora comprueba primero v1 y después
+`--ampliar-fase4`: **214 productos, 49 ventas/13 anuladas y 80 lotes**, conservando
+la carga anterior. PostgreSQL y los archivos privados usan carpetas temporales;
+no se requiere `.env` para ejecutar el verificador. La integración del cierre
+en `dev` habilita el trabajo de frontend #132.
+
 El almacenamiento privado usa `backend/private_media/`, excluido de Git, o una ruta absoluta en `DJANGO_PRIVATE_MEDIA_ROOT`. No agregar un servidor público de MEDIA. Los uploads/descargas autenticadas y validación del contenido se implementan en #126. El seeder v1 se conserva; sus pasos futuros usan `desarrollo.ampliaciones.aplicar_paso` y no requieren resetear la base local.
 
 ## Preparar la cuenta inicial

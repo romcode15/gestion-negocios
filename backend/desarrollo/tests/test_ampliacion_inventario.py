@@ -1,6 +1,7 @@
 """Paso B12 (#131): 80 lotes reales, ventas con presentaciones y conciliación independiente."""
 import json
 import os
+import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -12,7 +13,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection, connections
+from django.db import connection, connections, reset_queries
 from django.db.models import Count, F, Sum
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -164,8 +165,12 @@ class AmpliacionInventarioTests(TestCase):
         producto.nombre = "Editado localmente"
         producto.save()
         antes = _estado()
+        # La preparación supera 9000 consultas; sin limpiar el registro, el
+        # contexto puede observar una lista vacía al rotar el buffer de Django.
+        reset_queries()
         with CaptureQueriesContext(connection) as consultas:
             repetido, creado = aplicar_inventario()
+        self.assertGreater(len(consultas), 0, "El replay debe observarse, no pasar con una captura vacía.")
         self.assertFalse(creado)
         self.assertEqual(repetido, datos)
         self.assertEqual(_estado(), antes)
@@ -329,6 +334,13 @@ class ConcurrenciaInventarioTests(TransactionTestCase):
 
 @override_settings(**SETTINGS)
 class ComandoAmpliarFase4Tests(TestCase):
+    def setUp(self):
+        # También al ejecutar manage.py test directamente: los archivos nunca
+        # comparten el storage de la base personal.
+        carpeta = tempfile.TemporaryDirectory(prefix="gestion-seed-comando-f4-")
+        self.addCleanup(carpeta.cleanup)
+        self.enterContext(override_settings(DJANGO_PRIVATE_MEDIA_ROOT=carpeta.name))
+
     def ejecutar(self, *opciones):
         salida = StringIO()
         with mock.patch.dict(os.environ, {"SEED_DESARROLLO_PASSWORD": PASSWORD}):

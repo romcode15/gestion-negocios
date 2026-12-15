@@ -15,8 +15,22 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 
+def conservar_diagnostico(logfile):
+    """Conserva el log local de PostgreSQL si falla una ejecución; no imprime su contenido."""
+    if not logfile.is_file():
+        return
+    try:
+        with tempfile.NamedTemporaryFile(prefix="gestion-postgres-error-", suffix=".log", delete=False) as destino:
+            with logfile.open("rb") as origen:
+                shutil.copyfileobj(origen, destino)
+            nombre = destino.name
+        print(f"Diagnóstico PostgreSQL local: {nombre}", file=sys.stderr, flush=True)
+    except OSError:
+        print("No se pudo conservar el diagnóstico PostgreSQL local.", file=sys.stderr, flush=True)
+
+
 def verificar_seed_desarrollo(backend, env):
-    """Carga el dataset y comprueba su consumo con el cliente HTTP de React."""
+    """Verifica v1, amplía F4 y comprueba HTTP, conservación y replay en procesos separados."""
     frontend = backend.parent / "frontend"
     if not (frontend / "node_modules" / "jsdom").is_dir():
         raise RuntimeError("Ejecuta npm.cmd ci en frontend antes de verificar el seeder.")
@@ -48,6 +62,35 @@ def verificar_seed_desarrollo(backend, env):
                     raise RuntimeError("Django temporal no respondió para el seeder.")
                 time.sleep(0.1)
         subprocess.run(["node", "tests/verificar-seed-http.mjs"], cwd=frontend, env=env, check=True)
+        def auditoria(accion):
+            salida = subprocess.run([sys.executable, "-m", "tools.auditar_fase4", accion],
+                                    cwd=backend, env=env, check=True, capture_output=True, encoding="utf-8")
+            return json.loads(salida.stdout)
+
+        v1 = auditoria("v1")
+        ampliacion = subprocess.run([*command, "--ampliar-fase4"], cwd=backend, env=env,
+                                   check=True, capture_output=True, encoding="utf-8")
+        ampliado = json.loads(ampliacion.stdout)
+        if any(not paso["aplicado_ahora"] for paso in ampliado["ampliaciones"].values()):
+            raise RuntimeError("La primera ampliación F4 no ejecutó sus cuatro pasos.")
+        if auditoria("v1") != v1:
+            raise RuntimeError("La ampliación modificó el catálogo, credenciales, roles o historia v1.")
+        env["SEED_DESARROLLO_MANIFIESTO"] = json.dumps(ampliado)
+        subprocess.run(["node", "tests/verificar-seed-http.mjs"], cwd=frontend, env=env, check=True)
+        resumen = auditoria("auditar")
+        antes = auditoria("actual")
+        env_replay = {k: v for k, v in env.items() if k != "SEED_DESARROLLO_PASSWORD"}
+        replay = subprocess.run([sys.executable, "-m", "tools.auditar_fase4", "repetir"], cwd=backend, env=env_replay,
+                               check=True, capture_output=True, encoding="utf-8")
+        repetido = json.loads(replay.stdout)
+        if any(p["aplicado_ahora"] for p in repetido["ampliaciones"].values()):
+            raise RuntimeError("El replay F4 volvió a ejecutar un paso.")
+        def sin_estado(datos):
+            return {**datos, "ampliaciones": {k: {c: v for c, v in p.items() if c != "aplicado_ahora"}
+                                             for k, p in datos["ampliaciones"].items()}}
+        if sin_estado(ampliado) != sin_estado(repetido) or auditoria("actual") != antes:
+            raise RuntimeError("El replay F4 alteró sus IDs, ediciones, credenciales, historial o archivos.")
+        print("OK cierre F4: " + json.dumps(resumen) + "; v1 preservado y replay sin escrituras ni restauraciones.", flush=True)
     finally:
         process.terminate()
         process.wait(timeout=15)
@@ -188,10 +231,14 @@ def main():
     parser.add_argument("--revision-visual", action="store_true",
                         help="Con --integracion-frontend, mantener Vite/Django temporal para revisión en navegador.")
     parser.add_argument("--seed-desarrollo", action="store_true",
-                        help="Cargar el seeder y verificar sus datos con el cliente HTTP del frontend.")
+                        help="Verificar v1 y F4 (80 lotes), conservación, replay y cliente HTTP del frontend.")
+    parser.add_argument("--procesos", type=int, default=1,
+                        help="Procesos Django para la suite (1–8); cada proceso usa su propia base temporal.")
     parser.add_argument("test_labels", nargs="*",
                         help="Etiquetas Django opcionales; sin etiquetas se ejecuta toda la suite.")
     options = parser.parse_args()
+    if not 1 <= options.procesos <= 8:
+        parser.error("--procesos debe estar entre 1 y 8.")
     if options.revision_visual and not options.integracion_frontend:
         parser.error("--revision-visual requiere --integracion-frontend.")
     suffix = ".exe" if os.name == "nt" else ""
@@ -223,6 +270,8 @@ def main():
             "DB_HOST": "127.0.0.1",
             "DB_PORT": str(port),
             "PGPASSWORD": password,
+            "DJANGO_PRIVATE_MEDIA_ROOT": str(folder / "private-media"),
+            "PYTHONIOENCODING": "utf-8",
         })
 
         def pg(name, *args):
@@ -230,6 +279,10 @@ def main():
 
         def django(*args):
             subprocess.run([sys.executable, "manage.py", *args], cwd=backend, env=env, check=True)
+
+        def checkpoint():
+            pg("psql", "-h", env["DB_HOST"], "-p", port, "-U", env["DB_USER"],
+               "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", "CHECKPOINT")
 
         started = False
         try:
@@ -243,16 +296,30 @@ def main():
             django("check")
             django("migrate", "--noinput")
             django("makemigrations", "--check", "--dry-run")
-            django("test", *options.test_labels, "--noinput", "--verbosity", "2")
+            django("spectacular", "--validate", "--fail-on-warn", "--file", str(folder / "openapi.yaml"))
+            # La instancia completa se elimina en finally. Evitar un DROP DATABASE
+            # redundante de Django en medio del flujo, conservando fsync y una
+            # comprobación explícita del checkpoint antes de seguir con HTTP.
+            django("test", *options.test_labels, "--noinput", "--keepdb", "--parallel", str(options.procesos), "--verbosity", "2")
+            checkpoint()
             if options.integracion_frontend:
                 verificar_frontend(backend, env, options.revision_visual)
             # Después de la conciliación F1–F3, que espera solo sus propias ventas.
             if options.seed_desarrollo:
                 verificar_seed_desarrollo(backend, env)
+            checkpoint()
         finally:
-            # Si start falla después de arrancar, detener también ese proceso.
-            if started or (data / "postmaster.pid").exists():
-                pg("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
+            fallo = sys.exc_info()[0] is not None
+            try:
+                # Si start falla después de arrancar, detener también ese proceso.
+                if started or (data / "postmaster.pid").exists():
+                    pg("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
+            except BaseException:
+                fallo = True
+                raise
+            finally:
+                if fallo:
+                    conservar_diagnostico(logfile)
 
 
 if __name__ == "__main__":

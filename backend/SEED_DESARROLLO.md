@@ -100,7 +100,7 @@ Desde `backend/`, con PostgreSQL instalado y las dependencias de frontend prepar
 .\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo
 ```
 
-El verificador crea y elimina su propia instancia PostgreSQL temporal; no utiliza la base del `.env`. La segunda opción comprueba además los 200 productos paginados, 40 ventas, 10 anuladas y 12 cuentas mediante el cliente HTTP de producción y el proxy real de Vite. No es una revisión visual. Para acotar esa comprobación se puede ejecutar `tools/verificar_postgres.py desarrollo --seed-desarrollo`.
+El verificador crea y elimina su propia instancia PostgreSQL y raíz privada temporal; no utiliza la base ni los archivos del `.env`. La segunda opción comprueba primero los 200 productos paginados, 40 ventas, 10 anuladas y 12 cuentas mediante el cliente HTTP de producción y el proxy real de Vite. Después aplica F4 y verifica **214 productos, 49 ventas/13 anuladas y 80 lotes**, preservación de v1 y repetición sin escrituras, incluso tras editar un nombre por API. La auditoría SQL/ORM se ejecuta en otro proceso. No es una revisión visual. Para acotarla: `tools/verificar_postgres.py tests.integration.test_fase4 --seed-desarrollo`. Detalles: [cierre F4](CIERRE_FASE4.md).
 
 ## 8. Reglas para ampliar el seeder en fase 4
 
@@ -118,7 +118,7 @@ La base #121 ya prepara configuración para negocios existentes/nuevos y agrega 
 
 ### Paso B5 · `gestion-negocios-demo-f4-catalogos-v1` (#124)
 
-Implementado en `desarrollo/ampliaciones/catalogos.py` (`aplicar_catalogos()`), con dependencia de la carga v1. Se ejecutará con la opción `--ampliar-fase4` que publica #131; hasta entonces se comprueba mediante sus pruebas. Usa el administrador de cada negocio y los servicios reales de la API:
+Implementado en `desarrollo/ampliaciones/catalogos.py` (`aplicar_catalogos()`), con dependencia de la carga v1. Se ejecuta con `--ampliar-fase4`, ya publicada en #131. Usa el administrador de cada negocio y los servicios reales de la API:
 
 | Negocio | Capacidades habilitadas | Unidades agregadas | Catálogos |
 |---|---|---|---|
