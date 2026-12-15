@@ -115,3 +115,19 @@ La base #121 ya prepara configuración para negocios existentes/nuevos y agrega 
 5. Los lotes iniciales deben obtenerse mediante el procedimiento auditado de transición de stock existente definido en fase 4. Su suma debe coincidir con el saldo del producto; no sumar dos veces las existencias v1.
 6. Probar primera carga, ampliación desde v1, repetición, dos ejecuciones concurrentes, fallo intermedio, conservación de ediciones y conciliación de ventas/anulaciones por lote. Documentar los comandos y escenarios nuevos en este archivo.
 7. En el PR indicar cuenta, negocio, escenario, resultado y pruebas ejecutadas, sin contraseñas. Las pruebas de cierre usan HTTP real; los dobles de prueba quedan limitados a tests.
+
+### Paso B5 · `gestion-negocios-demo-f4-catalogos-v1` (#124)
+
+Implementado en `desarrollo/ampliaciones/catalogos.py` (`aplicar_catalogos()`), con dependencia de la carga v1. Se ejecutará con la opción `--ampliar-fase4` que publica #131; hasta entonces se comprueba mediante sus pruebas. Usa el administrador de cada negocio y los servicios reales de la API:
+
+| Negocio | Capacidades habilitadas | Unidades agregadas | Catálogos |
+|---|---|---|---|
+| DEMO · Tienda | marcas, presentaciones, códigos de barras | g, ml | 3 marcas activas y 1 inactiva |
+| DEMO · Ferretería | marcas, fabricantes, atributos, presentaciones, códigos de barras, imágenes | g, m, cm, mm, m2, m3 | 3 marcas; 2 fabricantes activos y 1 inactivo |
+| DEMO · Farmacia | fabricantes, presentaciones, códigos de barras, imágenes, documentos, lotes, vencimientos (alerta 60 días) | g, ml | 2 laboratorios activos y 1 inactivo |
+
+La marca `Andina` se repite entre Tienda y Ferretería para comprobar aislamiento. Las unidades v1 se conservan y las cuentas mínimas no reciben permisos. Si la configuración de un negocio ya fue editada localmente (versión distinta de 0), el administrador perdió el acceso o un nombre ya existe, el paso se detiene con la explicación y revierte todo, sin restablecer decisiones locales. Repetirlo no escribe ni restaura ediciones.
+
+```powershell
+.\.venv\Scripts\python.exe tools/verificar_postgres.py desarrollo.tests.test_ampliacion_catalogos
+```
