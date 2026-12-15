@@ -135,6 +135,8 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
 
   const firmaLotes = lotes.map((lote) => lote.id).join(',')
   const conservarLotes = configConsulta.pending || contextoConsulta.pending || !!configConsulta.error || !!contextoConsulta.error
+  const esperandoDatos = configConsulta.pending || !!configConsulta.error
+    || (config !== null && (contextoConsulta.pending || !!contextoConsulta.error))
 
   function crearFila(modo: FilaLoteMovimiento['modo']): FilaLoteMovimiento {
     const key = siguienteFila.current++
@@ -377,9 +379,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
       document.getElementById('actualizar-datos')?.focus()
       return
     }
-    if (configConsulta.pending) return
-    if (configConsulta.error) return
-    if (config && (contextoConsulta.pending || contextoConsulta.error)) return
+    if (esperandoDatos) return
     const resultado = validar()
     setErrores(resultado.errores)
     setError(null)
@@ -412,6 +412,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
     title={tipo === 'entrada' ? 'Registrar entrada' : 'Registrar salida'}
     description="El tipo de movimiento se fija con la acción elegida; la cantidad es positiva."
     pending={pending}
+    submitDisabled={esperandoDatos}
     actionText="Registrar"
     pendingText="Registrando…"
     onSubmit={submit}

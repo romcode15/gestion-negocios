@@ -286,6 +286,7 @@ try {
     await act(async () => document.querySelector('button[aria-label="Registrar ' + tipo + '"]').click())
     await until(() => dialog()?.querySelector('select[name="producto_id"] option[value="' + producto.id + '"]'), 'opciones de producto')
     await change(dialog(), 'producto_id', String(producto.id))
+    await until(() => dialog()?.querySelector('button[type="submit"]:enabled'), 'contexto operativo del producto')
   }
   await abrirMovimiento('entrada')
   await change(dialog(), 'cantidad', '2.500')

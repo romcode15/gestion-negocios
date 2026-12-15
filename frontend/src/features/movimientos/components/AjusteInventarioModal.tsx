@@ -376,8 +376,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
       document.getElementById('actualizar-saldo')?.focus()
       return
     }
-    if (configConsulta.pending || contextoConsulta.pending) return
-    if (configConsulta.error || contextoConsulta.error) return
+    if (conservarLotes) return
     const resultado = validar()
     setErrores(resultado.errores)
     setError(null)
@@ -410,6 +409,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
     title="Ajustar inventario"
     description="Define el stock objetivo final; el servidor calcula el delta con el saldo bloqueado."
     pending={pending}
+    submitDisabled={conservarLotes}
     actionText="Registrar ajuste"
     pendingText="Registrando…"
     onSubmit={submit}
