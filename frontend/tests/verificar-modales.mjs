@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import React, { act } from 'react'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/vite.mjs'
 const dom = new JSDOM('<!doctype html><body><button id="opener">Abrir</button><div id="root"></div><aside id="preserved" inert="original"></aside></body>', { url: 'http://localhost:5173/' })
 const originals = new Map()
 for (const name of ['window', 'document', 'HTMLElement', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'MutationObserver', 'getComputedStyle']) {

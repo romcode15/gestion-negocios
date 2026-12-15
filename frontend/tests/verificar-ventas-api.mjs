@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'vite'
+import { createServer, createHttpServer } from './helpers/vite.mjs'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', define: { 'import.meta.env.VITE_API_MODE': JSON.stringify('mock') } })
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 try {
   const load = (path) => server.ssrLoadModule('/src/' + path)
   const ventas = await load('features/ventas/api.ts')
@@ -319,7 +319,7 @@ try {
 } finally { await server.close() }
 
 // Transporte HTTP sustituido: no acredita Django/PostgreSQL real.
-const http = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', define: { 'import.meta.env.VITE_API_MODE': JSON.stringify('http') } })
+const http = await createHttpServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 const nativeFetch = globalThis.fetch, documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
 Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'csrftoken=prueba' } })
 try {

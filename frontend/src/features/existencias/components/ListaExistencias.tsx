@@ -12,7 +12,7 @@ import type { Existencia, FiltrosExistencias } from '../types'
 
 type Tri = '' | 'true' | 'false'
 
-const ETIQUETA_UNIDAD = { unidad: 'unidad', kg: 'kg', litro: 'litro' } as const
+const ETIQUETA_UNIDAD = { unidad: 'unidad', kg: 'kg', g: 'g', litro: 'litro', ml: 'ml', m: 'm', cm: 'cm', mm: 'mm', m2: 'm²', m3: 'm³' } as const
 
 export function ListaExistencias() {
   const [page, setPage] = useState(1)

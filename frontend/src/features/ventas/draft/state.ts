@@ -11,8 +11,8 @@ function productoValido(producto: ProductoVentaDraft, negocioId: number): Produc
   if (!Number.isSafeInteger(producto.id) || producto.id <= 0 || producto.negocio_id !== negocioId) {
     return invalid('producto_id', 'Selecciona un producto del negocio activo.')
   }
-  if (!['unidad', 'kg', 'litro'].includes(producto.unidad)) return invalid('unidad', 'Unidad inválida.')
-  return { id: producto.id, negocio_id: negocioId, sku: producto.sku, nombre: producto.nombre, unidad: producto.unidad,
+  if (!['unidad', 'kg', 'g', 'litro', 'ml', 'm', 'cm', 'mm', 'm2', 'm3'].includes(producto.unidad)) return invalid('unidad', 'Unidad inválida.')
+  return { ...producto, id: producto.id, negocio_id: negocioId, sku: producto.sku, nombre: producto.nombre, unidad: producto.unidad,
     precio_venta: normalizarDecimal(producto.precio_venta, { escala: 2, precision: 12, campo: 'precio_unitario_esperado' }),
     disponible: normalizarDecimal(producto.disponible, { escala: 3, precision: 14, campo: 'disponible', unidad: producto.unidad }) }
 }

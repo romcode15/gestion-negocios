@@ -18,17 +18,26 @@ function normalize(value: unknown, status: number): ApiException {
   return new ApiException('http_error', 'No se pudo completar la solicitud.', {}, status)
 }
 export const httpTransport: Transport = {
-  async request<T>({ method, path, body, signal }: ApiRequest): Promise<T> {
-    if (!path.startsWith('/') || path.startsWith('//')) throw new ApiException('invalid_path', 'Ruta inválida.')
+  async request<T>({ method, path, body, signal, responseType = 'json' }: ApiRequest): Promise<T> {
+    let invalid = !path.startsWith('/') || path.startsWith('//') || [...path].some((c) => c.charCodeAt(0) <= 32 || c === '\\' || c === '#')
+    try {
+      invalid ||= path.split('?')[0].split('/').some((part) => {
+        const decoded = decodeURIComponent(part)
+        return ['.', '..'].includes(decoded) || /[\\/?#]/.test(decoded) || [...decoded].some((c) => c.charCodeAt(0) <= 32)
+      })
+    } catch { invalid = true }
+    if (invalid) throw new ApiException('invalid_path', 'Ruta inválida.')
     try {
       const headers: Record<string, string> = {}
-      if (body !== undefined) headers['Content-Type'] = 'application/json'
+      const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+      if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
       if (method !== 'GET') headers['X-CSRFToken'] = csrfCookie()
       const response = await fetch('/api/v1' + path, {
-        method, credentials: 'include', headers, signal,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        method, credentials: 'include', redirect: 'error', headers, signal,
+        ...(body !== undefined ? { body: multipart ? body as FormData : JSON.stringify(body) } : {}),
       })
       if (response.status === 204) return undefined as T
+      if (response.ok && responseType === 'blob') return await response.blob() as T
       let value: unknown
       try { value = await response.json() } catch (error) {
         if (isAbortError(error)) throw error

@@ -18,7 +18,12 @@ Cada dependencia debe estar integrada y comprobada en `dev`. Actualizar la rama 
 
 ## Base HTTP y tipos · Henry
 
-En #132 retirar la selección mock/HTTP de ejecución, sus credenciales y reinicio de datos simulados; HTTP pasa a ser la única fuente operativa. Mientras esa tarea no esté integrada, el modo HTTP F3 actual sigue disponible con `VITE_API_MODE=http`. No afirmar que se retiró el simulador por publicar este contrato.
+La implementación de #132 usa HTTP como única fuente operativa, sin selector,
+credenciales ficticias o reinicio de datos en la aplicación. Los dobles están
+en `tests/doubles/`, con inyección exclusiva de pruebas. Las funciones, imports,
+firmas y límites actuales están en [API.md](API.md). Este cambio requiere su PR
+e integración en dev antes de iniciar #133; publicar tipos no completa los
+módulos visuales posteriores.
 
 Conservar las funciones de features, cookie de sesión, obtención/rotación CSRF, ApiException, AbortSignal y paginación. Para multipart enviar FormData, sin fijar Content-Type; el navegador define el boundary. Descarga protegida mediante fetch autenticado, comprobar estado y generar ObjectURL temporal para preview/adjunto. Revocar al reemplazar, cerrar modal, cambiar negocio o desmontar. No guardar cookies, hashes o URLs públicas en tipos del producto.
 

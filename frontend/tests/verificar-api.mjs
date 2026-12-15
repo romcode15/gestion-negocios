@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'vite'
+import { createServer, createHttpServer } from './helpers/vite.mjs'
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 const originalFetch = globalThis.fetch
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -144,9 +144,8 @@ try {
   await error(() => httpTransport.request({ method: 'GET', path: '/auth/me/' }), 'invalid_response')
   assert.equal(responses.length, 0)
   console.log('OK HTTP con fetch sustituido: payloads, cookies, rotación CSRF, 204, errores y reenvío manual sin duplicar mutaciones.')
-  const httpServer = await createServer({
-    server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom',
-    define: { 'import.meta.env.VITE_API_MODE': JSON.stringify('http') },
+  const httpServer = await createHttpServer({
+    server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom'
   })
   try {
     const httpLoad = (path) => httpServer.ssrLoadModule('/src/features/' + path + '/api.ts')
