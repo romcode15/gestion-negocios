@@ -1,5 +1,5 @@
 import type { EstadoFase2 } from './fase2'
-import type { AnulacionVenta, DetalleVenta, EstadoVenta } from '../../features/ventas/types'
+import type { AnulacionVenta, DetalleVenta, EstadoVenta } from '../../../../src/features/ventas/types'
 export const permisosFase3 = ['registrar_venta', 'listar_ventas', 'anular_venta']
 export interface VentaMock { id: number; negocio_id: number; estado: EstadoVenta; total: string; vendedor_id: number; creado_en: string; clave_operacion: string; observaciones: string; detalles: DetalleVenta[]; anulacion: (Omit<AnulacionVenta, 'usuario'> & { usuario_id: number }) | null }
 export interface VinculoVentaMock { venta_id: number; detalle_id: number; operacion: 'venta' | 'anulacion'; movimiento_id: number }

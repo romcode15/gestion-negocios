@@ -251,6 +251,6 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
-El frontend usa datos simulados por defecto. Para conectarlo con Django, configurar `VITE_API_MODE=http` en `frontend/.env.local` y reiniciar Vite. Las cuentas simuladas no existen en PostgreSQL. Consultar el [README del frontend](frontend/README.md) para preparar y probar ambos modos.
+El frontend consulta Django por HTTP de forma predeterminada y exclusiva. Preparar los datos con el [seeder de desarrollo](backend/SEED_DESARROLLO.md) y usar una cuenta `seed_admin_*` con la clave elegida localmente. No se necesita un selector de modo. Consultar el [README del frontend](frontend/README.md).
 
 Abre [http://localhost:5173/](http://localhost:5173/) o la URL que indique Vite. La instalación local queda verificada cuando las migraciones se aplican en PostgreSQL, Django responde y React compila y abre en el navegador. [Documentación de npm ci](https://docs.npmjs.com/cli/commands/npm-ci/)

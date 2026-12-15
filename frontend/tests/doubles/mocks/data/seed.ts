@@ -1,7 +1,7 @@
-import type { Usuario } from '../../features/usuarios/types'
-import type { Negocio } from '../../features/negocios/types'
-import type { Permiso, Rol } from '../../features/roles/types'
-import type { Membresia } from '../../features/membresias/types'
+import type { Usuario } from '../../../../src/features/usuarios/types'
+import type { Negocio } from '../../../../src/features/negocios/types'
+import type { Permiso, Rol } from '../../../../src/features/roles/types'
+import type { Membresia } from '../../../../src/features/membresias/types'
 import { permisosFase2 } from './fase2'
 import { permisosFase3 } from './fase3'
 export const globalCodes = ['listar_negocios', 'crear_negocio', 'listar_usuarios', 'crear_usuario']

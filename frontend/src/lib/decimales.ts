@@ -1,5 +1,5 @@
 import { ApiException } from '../api/errors'
-export interface OpcionesDecimal { escala: number; precision: number; campo?: string; permitirNegativo?: boolean; unidad?: 'unidad' | 'kg' | 'litro' }
+export interface OpcionesDecimal { escala: number; precision: number; campo?: string; permitirNegativo?: boolean; unidad?: import('../features/productos/types').Unidad }
 export function aEnteroEscalado(value: unknown, { escala, precision, campo = 'cantidad', permitirNegativo = false, unidad }: OpcionesDecimal): bigint {
   function invalid(message: string): never { throw new ApiException('validation_error', 'Revisa los campos indicados.', { [campo]: [message] }, 400) }
   if (typeof value !== 'string' || !/^-?\d+(?:\.\d+)?$/.test(value)) return invalid('Usa una cadena decimal sin coma ni exponentes.')

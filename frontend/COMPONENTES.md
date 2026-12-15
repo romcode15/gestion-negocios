@@ -62,7 +62,7 @@ congelado ante retry manual equivalente, incluido reordenamiento de líneas;
 el snapshot original mantiene sus índices para errores. Una entrada diferente
 genera otra clave. Mantener una instancia por formulario/contexto (y por venta
 en anulación), sin POST automático desde efectos. Firmas, ejemplo y pruebas:
-[API.md](API.md#fase-3--contratos-y-simulación-de-ventas-90).
+[API.md](API.md#ventas).
 
 Contratos importables en `features/ventas/components/shared/contracts.ts`:
 
@@ -313,7 +313,7 @@ escritura que Django ya confirmó.
 Comprobación automatizada del 23/11/2026: `npm.cmd run lint`,
 `npm.cmd run build`, `npm.cmd test` y el flujo HTTP real desde
 `tools/verificar_postgres.py --integracion-frontend`, correctos.
-Preparación y casos reproducibles: [API.md](API.md#f3--integración-http-real-57).
+Preparación y casos reproducibles: [API.md](API.md#verificación-reproducible).
 
 Revisión visual en navegador: **completada por Romel**, según su confirmación
 del 23/11/2026 y el cierre del [issue #78](https://github.com/romcode15/gestion-negocios/issues/78).

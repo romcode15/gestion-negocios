@@ -8,7 +8,7 @@ import React, { act } from 'react'
 const target = process.env.INTEGRACION_API_URL
 const password = process.env.INTEGRACION_PASSWORD
 assert.ok(target && password, 'Ejecutar desde backend/tools/verificar_postgres.py --integracion-frontend.')
-assert.equal(process.env.VITE_API_MODE, 'http')
+
 const server = await createServer({
   envDir: false, appType: 'custom',
   server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, proxy: { '/api': { target, changeOrigin: false } } },
@@ -572,6 +572,28 @@ try {
       await until(() => document.querySelector('#negocio-activo'), 'recarga de sesión de ventas')
     },
   })
+  // F4/F1: carga multipart y descarga por el mismo cliente de producción.
+  // No modifica stock, ventas o los conteos que concilia el verificador.
+  await login('integracion_admin')
+  const configuracionApi = await load('features/configuracion/api.ts')
+  const reglas = await inAct(() => configuracionApi.obtenerConfiguracionProductos(shop.id))
+  await inAct(() => configuracionApi.actualizarConfiguracionProductos(shop.id, { version_esperada: reglas.version, imagenes: true }))
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQCVgAAAGAAQUSaopEAAAAAElFTkSuQmCC', 'base64')
+  const archivoInput = { archivo: new File([png], 'muestra-f4.png', { type: 'image/png' }), tipo: 'imagen', clave_operacion: crypto.randomUUID() }
+  const archivo = await inAct(() => productos.subirArchivoProducto(shop.id, producto.id, archivoInput))
+  const replay = await inAct(() => productos.subirArchivoProducto(shop.id, producto.id, archivoInput))
+  assert.equal(replay.id, archivo.id)
+  const contenido = await inAct(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id))
+  assert.deepEqual(Buffer.from(await contenido.arrayBuffer()), png)
+  assert.equal(contenido.size, archivo.tamano)
+  await fail(() => productos.descargarArchivoProducto(hardware.id, producto.id, archivo.id), 'not_found', 404)
+  await logout()
+  await login('ventas_registro_http')
+  assert.equal((await inAct(() => configuracionApi.obtenerConfiguracionProductos(shop.id))).negocio_id, shop.id)
+  await fail(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id), 'permission_denied', 403)
+  await logout()
+  await fail(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id), 'not_authenticated', 403)
+  console.log('OK F4/F1 HTTP real: configuración versionada, multipart, replay sin duplicar, descarga idéntica y aislamiento/sesión por IDs.')
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')

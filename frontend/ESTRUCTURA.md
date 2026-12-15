@@ -1,5 +1,17 @@
 # Estructura de desarrollo del frontend
 
+## Base HTTP de fase 4 (#132)
+
+La ejecución usa `src/api/client.ts` → `src/api/http.ts` → Django, sin selector
+ni persistencia simulada. Los dobles históricos se trasladaron de `src/mocks/`
+a `tests/doubles/mocks/`. `tests/helpers/vite.mjs` los inyecta exclusivamente
+en las regresiones; no se importan desde la aplicación ni desde Vite normal.
+Los tipos y funciones de configuración, marcas/fabricantes, atributos,
+presentaciones/archivos y lotes pertenecen a sus features. Imports y ejemplos:
+[API.md](API.md). Las secciones de fases anteriores describen su evolución;
+la selección de modos y semilla operativa mencionadas allí quedan sustituidas
+por esta base HTTP y el seeder Django.
+
 ## Scripts de pruebas
 
 Los verificadores `.mjs` se encuentran en `frontend/tests/`, separados del

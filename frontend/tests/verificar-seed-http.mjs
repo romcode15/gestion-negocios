@@ -7,7 +7,7 @@ import { createServer } from 'vite'
 const target = process.env.INTEGRACION_API_URL
 const password = process.env.SEED_DESARROLLO_PASSWORD
 assert.ok(target && password && process.env.SEED_DESARROLLO_MANIFIESTO, 'Usa el verificador PostgreSQL con --seed-desarrollo.')
-assert.equal(process.env.VITE_API_MODE, 'http')
+
 const manifest = JSON.parse(process.env.SEED_DESARROLLO_MANIFIESTO)
 const fase4 = manifest.ampliaciones
 const productosF4 = new Set(fase4?.productos.referencias['catalogo.Producto'] ?? [])
@@ -54,14 +54,27 @@ function fijo(value, escala) {
   return BigInt(entero + decimal.padEnd(escala, '0')) * (negativo ? -1n : 1n)
 }
 async function verificarAmpliacion(request, tipo, negocio, rows, sales) {
+  const load = (name) => server.ssrLoadModule('/src/features/' + name + '/api.ts')
+  const configApi = await load('configuracion'), stockApi = await load('existencias'), productoApi = await load('productos')
+  const ventasApi = await load('ventas')
+
   const base = '/negocios/' + negocio.id + '/'
-  const configuracion = await request({ method: 'GET', path: base + 'configuracion/productos/' })
+  const configuracion = await configApi.obtenerConfiguracionProductos(negocio.id)
   assert.equal(configuracion.lotes, true)
   assert.equal(configuracion.vencimientos, true)
+  for (const producto of rows.filter((p) => productosF4.has(p.id))) {
+    const archivos = await allPages((_id, opts) => productoApi.listarArchivosProducto(negocio.id, producto.id, opts), negocio.id)
+    for (const archivo of archivos) {
+      const blob = await productoApi.descargarArchivoProducto(negocio.id, producto.id, archivo.id)
+      assert.equal(blob.size, archivo.tamano)
+      const hash = Buffer.from(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())).toString('hex')
+      assert.equal(hash, archivo.sha256)
+    }
+  }
   let lotes = 0
   for (const producto of rows.filter((p) => p.control_lotes)) {
-    const filas = await paginasRuta(request, base + 'productos/' + producto.id + '/lotes/')
-    const stock = await request({ method: 'GET', path: base + 'existencias/' + producto.id + '/' })
+    const filas = await allPages((_id, opts) => stockApi.listarLotes(negocio.id, producto.id, opts), negocio.id)
+    const stock = await stockApi.obtenerExistencia(negocio.id, producto.id)
     assert.ok(filas.every((l) => l.negocio_id === negocio.id && l.producto_id === producto.id))
     assert.equal(filas.reduce((s, l) => s + fijo(l.cantidad, 3), 0n), fijo(stock.cantidad, 3))
     assert.equal(filas.reduce((s, l) => s + fijo(l.vendible, 3), 0n), fijo(stock.vendible, 3))
@@ -73,7 +86,7 @@ async function verificarAmpliacion(request, tipo, negocio, rows, sales) {
   const nuevas = sales.filter((v) => ventasF4.has(v.id))
   assert.equal(nuevas.length, 3)
   for (const resumen of nuevas) {
-    const venta = await request({ method: 'GET', path: base + 'ventas/' + resumen.id + '/' })
+    const venta = await ventasApi.obtenerVenta(negocio.id, resumen.id)
     let total = 0n
     for (const detalle of venta.detalles) {
       const cantidad = fijo(detalle.cantidad, 3), factor = fijo(detalle.factor_conversion, 6)
@@ -105,8 +118,7 @@ async function verificarAmpliacion(request, tipo, negocio, rows, sales) {
     assert.ok(editable)
     // El verificador repetirá el comando después y exigirá conservar esta edición,
     // las credenciales, los saldos y los contenidos privados sin ninguna escritura.
-    const editado = await request({ method: 'PATCH', path: base + 'productos/' + editable.id + '/',
-      body: { nombre: 'Edición local preservada · cierre F4' } })
+    const editado = await productoApi.actualizarProducto(negocio.id, editable.id, { nombre: 'Edición local preservada · cierre F4' })
     assert.equal(editado.nombre, 'Edición local preservada · cierre F4')
   }
 }

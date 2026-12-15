@@ -3,3 +3,4 @@ export interface CategoriaOpcion { id: number; negocio_id: number; nombre: strin
 export interface CrearCategoriaSolicitud { nombre: string; descripcion?: string }
 export interface ActualizarCategoriaSolicitud { nombre?: string; descripcion?: string; activo?: boolean }
 export interface FiltrosCategorias { search?: string; activo?: boolean }
+export type * from './atributos'

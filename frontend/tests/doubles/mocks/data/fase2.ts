@@ -1,6 +1,6 @@
-import type { Categoria } from '../../features/categorias/types'
-import type { Producto, Unidad } from '../../features/productos/types'
-import type { TipoMovimiento } from '../../features/movimientos/types'
+import type { Categoria } from '../../../../src/features/categorias/types'
+import type { Producto, Unidad } from '../../../../src/features/productos/types'
+import type { TipoMovimiento } from '../../../../src/features/movimientos/types'
 export const permisosFase2 = ['listar_categorias', 'crear_categoria', 'editar_categoria', 'listar_productos', 'crear_producto', 'editar_producto', 'consultar_existencias', 'registrar_entrada', 'registrar_salida', 'ajustar_inventario', 'listar_movimientos']
 export interface SaldoMock { id: number; negocio_id: number; producto_id: number; cantidad: string; version: number }
 export interface MovimientoMock { id: number; negocio_id: number; producto_id: number; usuario_id: number; tipo: TipoMovimiento; cantidad: string; saldo_anterior: string; saldo_posterior: string; motivo: string; clave_operacion: string; creado_en: string }
