@@ -32,3 +32,61 @@ export function totalVenta(subtotales: readonly string[]): string {
   const sum = subtotales.reduce((total, value) => total + aEnteroEscalado(value, { escala: 2, precision: 14, campo: 'total' }), 0n)
   return normalizarDecimal(formatearDecimal(sum, 2), { escala: 2, precision: 14, campo: 'total' })
 }
+
+const OPCIONES_CANTIDAD: OpcionesDecimal = { escala: 3, precision: 14, campo: 'cantidad' }
+const OPCIONES_FACTOR: OpcionesDecimal = { escala: 6, precision: 18, campo: 'factor' }
+
+// Convierte una cantidad operativa (presentación o unidad) a la unidad base.
+// El factor llega del servidor con 6 decimales; el resultado debe ser exacto en 14/3.
+export function convertirCantidadBase(cantidad: string, factor: string, options: OpcionesDecimal = OPCIONES_CANTIDAD): string {
+  const cantidadEscalada = aEnteroEscalado(cantidad, { ...options, unidad: undefined })
+  if (cantidadEscalada <= 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [options.campo ?? 'cantidad']: ['La cantidad debe ser mayor que cero.'] }, 400)
+  }
+  const factorEscalado = aEnteroEscalado(factor, OPCIONES_FACTOR)
+  if (factorEscalado <= 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [options.campo ?? 'cantidad']: ['El factor de conversión debe ser positivo.'] }, 400)
+  }
+  const numerador = cantidadEscalada * factorEscalado
+  const divisor = 10n ** BigInt(OPCIONES_FACTOR.escala)
+  if (numerador % divisor !== 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [options.campo ?? 'cantidad']: ['La cantidad convertida no es representable con 3 decimales.'] }, 400)
+  }
+  const base = numerador / divisor
+  if (base >= 10n ** BigInt(options.precision)) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [options.campo ?? 'cantidad']: ['El valor está fuera de rango.'] }, 400)
+  }
+  if (options.unidad === 'unidad' && base % 10n ** BigInt(options.escala) !== 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [options.campo ?? 'cantidad']: ['La cantidad base debe ser entera para esta unidad.'] }, 400)
+  }
+  return formatearDecimal(base, options.escala)
+}
+
+// Relación exacta entre dos unidades de la misma dimensión, en 6 decimales.
+export function factorEntreUnidades(factorOrigen: string, factorBase: string, campo = 'unidad_operacion'): string {
+  const origen = aEnteroEscalado(factorOrigen, { ...OPCIONES_FACTOR, campo })
+  const base = aEnteroEscalado(factorBase, { ...OPCIONES_FACTOR, campo })
+  if (base <= 0n || origen <= 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [campo]: ['Los factores de referencia deben ser positivos.'] }, 400)
+  }
+  const numerador = origen * 10n ** BigInt(OPCIONES_FACTOR.escala)
+  if (numerador % base !== 0n) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [campo]: ['La conversión no es representable con 6 decimales.'] }, 400)
+  }
+  const factor = numerador / base
+  if (factor >= 10n ** BigInt(OPCIONES_FACTOR.precision)) {
+    throw new ApiException('validation_error', 'Revisa los campos indicados.', { [campo]: ['El factor está fuera de rango.'] }, 400)
+  }
+  return formatearDecimal(factor, OPCIONES_FACTOR.escala)
+}
+
+export function sumarDecimales(valores: readonly string[], options: OpcionesDecimal): string {
+  const total = valores.reduce((suma, valor) => suma + aEnteroEscalado(valor, options), 0n)
+  return normalizarDecimal(formatearDecimal(total, options.escala), options)
+}
+
+export function compararDecimales(a: string, b: string, options: OpcionesDecimal): number {
+  const izquierda = aEnteroEscalado(a, options)
+  const derecha = aEnteroEscalado(b, options)
+  return izquierda === derecha ? 0 : izquierda < derecha ? -1 : 1
+}
