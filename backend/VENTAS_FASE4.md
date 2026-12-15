@@ -17,8 +17,10 @@ Se usan Django y PostgreSQL reales, sesión y CSRF.
    entradas con cantidades por lote mediante la API de inventario. Si el producto
    ya tenía stock, identificar primero sus lotes mediante `transicion-lotes/`.
 
-Los 80 lotes del seeder ampliado corresponden a #131. Estas pruebas no dependen
-de esa ampliación ni modifican la base personal.
+El seeder de #131 ya publica `--ampliar-fase4`, con 80 lotes y nueve ventas nuevas
+(tres anuladas). Las pruebas aisladas de ventas no requieren esa carga. El
+[cierre backend](CIERRE_FASE4.md) también verifica su consumo por HTTP y la
+conciliación, sin modificar la base personal.
 
 ## Confirmar y consultar
 

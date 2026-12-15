@@ -261,6 +261,7 @@ En la tabla, `P` es cualquiera de `crear_producto|editar_producto`; `I` es cualq
 | GET / PATCH | `categorias/{id}/atributos/{atributo_id}/` | listar_categorias o editar_categoria / editar_categoria | 200 DefinicionAtributo. |
 | GET | `categorias/{id}/atributos/opciones/` | P o editar_categoria | 200 página de definiciones activas, con opciones activas. |
 | GET / POST / PATCH | Rutas existentes de productos | Permisos F2 sin cambios | Producto ampliado; POST 201, GET/PATCH 200. |
+| GET | `productos/opciones/{producto_id}/` | I | 200 ProductoOperacion: política, configuración, presentaciones y existencia para recibir/retirar/ajustar sin permisos administrativos. |
 | GET / POST | `productos/{id}/presentaciones/` | listar_productos o editar_producto / editar_producto | 200 página / 201 Presentacion. |
 | GET / PATCH | `productos/{id}/presentaciones/{presentacion_id}/` | listar_productos o editar_producto / editar_producto | 200 Presentacion. |
 | GET | `productos/{id}/presentaciones/opciones/` | P o I o registrar_venta | 200 página de presentaciones activas. |
@@ -286,6 +287,18 @@ Los permisos de opciones no conceden los listados administrativos. Las opciones 
 Filtros: marcas/fabricantes/presentaciones/archivos aceptan `search,activo,page`; atributos además `tipo` y `obligatorio=true|false`; productos conservan F2 y agregan `marca_id,fabricante_id,control_lotes,control_vencimiento,codigo_barras` (código exacto), todos opcionales. Lotes: `search,estado=vigente|proximo|vencido|sin_fecha,con_stock=true|false,page`; vencimientos agrega `producto_id,categoria_id` y admite los mismos estados. Omisión de estado incluye todos; las opciones activas no aceptan `activo=false`. No admitir rangos de fecha nuevos sin actualizar este contrato.
 
 ### Lotes, disponibilidad y transición
+
+Adenda de cierre B4 (#123), implementada por B8 (#127): antes de registrar una
+entrada, salida o ajuste, consultar `GET productos/opciones/{producto_id}/` con
+el permiso de esa operación. `ProductoOperacion` contiene
+`id,negocio_id,sku,nombre,unidad,control_lotes,control_vencimiento,codigo_barras,configuracion_version,unidades_operacion,presentaciones,existencia`.
+`unidades_operacion` es la lista de códigos habilitados de la misma dimensión;
+`presentaciones` incluye activas con `id,nombre,factor,codigo_barras`;
+`existencia` contiene `cantidad,vendible,no_vendible,version`. Los decimales son
+texto y las versiones enteros seguros. No incluye precios, atributos ni archivos,
+ni exige `listar_productos`, `consultar_existencias` o permisos de configuración.
+Producto/categoría inactivos, ID ajeno o inexistente responden 404; no admite
+parámetros de consulta (400). Las opciones de venta conservan sus rutas y DTO.
 
 `LoteSaldo` contiene `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,estado,vendible}`. `codigo`: 1–100, recortado, conserva mayúsculas y ceros; único por negocio/producto incluso con saldo cero. Identidad del producto, código y fecha no cambian después de crearse. Misma identidad/fecha permite otra recepción del lote; fecha distinta devuelve 400 sin modificarlo. No hay POST/PATCH/DELETE directo de lotes: se crean por entrada, ajuste, transición o devolución histórica autorizada.
 

@@ -1,6 +1,7 @@
 """Paso B12 (#131): 80 lotes reales, ventas con presentaciones y conciliación independiente."""
 import json
 import os
+import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -329,6 +330,13 @@ class ConcurrenciaInventarioTests(TransactionTestCase):
 
 @override_settings(**SETTINGS)
 class ComandoAmpliarFase4Tests(TestCase):
+    def setUp(self):
+        # También al ejecutar manage.py test directamente: los archivos nunca
+        # comparten el storage de la base personal.
+        carpeta = tempfile.TemporaryDirectory(prefix="gestion-seed-comando-f4-")
+        self.addCleanup(carpeta.cleanup)
+        self.enterContext(override_settings(DJANGO_PRIVATE_MEDIA_ROOT=carpeta.name))
+
     def ejecutar(self, *opciones):
         salida = StringIO()
         with mock.patch.dict(os.environ, {"SEED_DESARROLLO_PASSWORD": PASSWORD}):

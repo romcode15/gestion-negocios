@@ -2,7 +2,7 @@
 
 ## Estado y referencias
 
-La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las ampliaciones #124–#126 y #128–#130 incorporan configuración, catálogo, archivos privados, inventario por lotes y vencimientos; #122 agrega ventas y devoluciones con esos datos. Swagger refleja las rutas implementadas. El cierre #123 sigue pendiente de #127 y #131. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
+La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las entregas #124–#131 y #122 ya están integradas: configuración, catálogo y consultas ampliadas, archivos privados, inventario por lote, vencimientos, ventas y seeder ampliado. El [cierre backend B4 (#123)](CIERRE_FASE4.md) agrega el recorrido HTTP integral, auditoría independiente y ejecución reproducible; su integración y comprobación en `dev` habilitan #132. Swagger refleja las rutas implementadas. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
 
 Leer [README](README.md), [API](API.md), [modelo vigente](MODELOS.md), [seeder](SEED_DESARROLLO.md) y [flujo GitHub](../guiagithub.md). PR hacia `dev`; una rama por issue. La revisión/integración del contrato precede a la rama B2.
 
@@ -209,7 +209,7 @@ El callback devuelve exclusivamente `fecha_base` ISO y `referencias`, dict de et
 {"fecha_base":"2026-12-04","referencias":{"catalogo.Marca":[42]}}
 ```
 
-El helper exige la clave v1 entre las dependencias, comprueba que sus registros y los pasos anteriores existan y rechaza metadatos extra donde podrían terminar credenciales. No registra automáticamente callbacks de B5/B6/B7/B12 ni agrega todavía la opción --ampliar-fase4.
+El helper exige la clave v1 entre las dependencias, comprueba que sus registros y los pasos anteriores existan y rechaza metadatos extra donde podrían terminar credenciales. El comando de #131 ya publica `--ampliar-fase4`: ejecuta los callbacks de catálogos, productos, archivos e inventario en ese orden.
 
 Cada ampliación se apoya en los IDs originales, no en que el negocio se llame igual después de editarlo. Si una precondición no se cumple, devolver CommandError con explicación y rollback del paso. Preservar pasos ya completados; reanudar el faltante sin restaurar credenciales/configuración. El manifiesto v1 y su modo sin ampliación conservan su contrato público.
 
@@ -235,10 +235,18 @@ Desde backend, con dependencias locales instaladas:
 # Base B2: conversiones/modelos, locks reales, pasos versionados y upgrade F3/v1.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py tests.test_base_fase4 tests.test_concurrencia_base_fase4 tests.test_pasos_desarrollo tests.integration.test_migracion_fase4
 
-# Cuando se implementen las respectivas pruebas, usar sus etiquetas o toda la suite.
+# Cierre B4 por HTTP real, OpenAPI y seeder v1/F4, con storage temporal.
+.\.venv\Scripts\python.exe tools/verificar_postgres.py tests.integration.test_fase4 api.common.test_schema.DocumentacionTests --seed-desarrollo
+
+# Regresión completa, formularios React y dataset ampliado.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo
 .\.venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn
 node tools/verificar_swagger.mjs
 ```
 
 El cierre #123 revisa el contrato implementado, seguridad, migraciones, seeder ampliado y pruebas antes de habilitar frontend. No cerrar por una suite de modelos si aún faltan endpoints o por pruebas HTTP con respuestas sustituidas. Registrar en el PR issue, módulos, comandos/resultados, escenario y límites. Las revisiones de las bases de Romel se coordinan con otro integrante según la guía GitHub; no declarar revisión de Henry sin que haya ocurrido.
+
+La [guía de cierre](CIERRE_FASE4.md) detalla la copia limpia, el aislamiento de
+base/archivos, la conciliación por procesos separados y los contratos operativos
+que Henry debe consumir. La opción `--seed-desarrollo` verifica v1 y los cuatro
+pasos ampliados: 214 productos, 49 ventas/13 anuladas y 80 lotes.
