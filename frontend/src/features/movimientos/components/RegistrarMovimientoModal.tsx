@@ -15,12 +15,13 @@ import {
   aEnteroEscalado, compararDecimales, convertirCantidadBase, normalizarDecimal, sumarDecimales,
 } from '../../../lib/decimales'
 import { listarProductosOpciones } from '../../productos/api'
-import type { ProductoOpcion, Unidad } from '../../productos/types'
+import type { ProductoOpcion } from '../../productos/types'
+import type { LoteEntradaSolicitud, LoteSalidaSolicitud } from '../../existencias/lotes'
 import { registrarMovimiento } from '../api'
-import type { AsignacionLoteSolicitud, Movimiento, RegistrarMovimientoSolicitud } from '../types'
+import type { Movimiento, RegistrarMovimientoSolicitud } from '../types'
 import { DistribucionLotesMovimiento } from './DistribucionLotes'
 import type { FilaLoteMovimiento } from './DistribucionLotes'
-import { opcionesCantidad, useConfiguracionProductos, useContextoProducto } from './inventarioF4'
+import { opcionesCantidad, useConfiguracionInventario, useContextoProducto } from './inventarioF4'
 
 type TipoRegistro = 'entrada' | 'salida'
 type Campos = { producto_id: string; modo_cantidad: string; cantidad: string; motivo: string }
@@ -93,46 +94,47 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
   const producto = opciones.find((opcion) => String(opcion.id) === campos.producto_id)
   const productoId = producto?.id ?? null
 
-  const configConsulta = useConfiguracionProductos(negocioId)
+  const configConsulta = useConfiguracionInventario()
   const config = configConsulta.config
-  const contextoConsulta = useContextoProducto(negocioId, productoId, config, config !== null)
+  const contextoConsulta = useContextoProducto(negocioId, configConsulta.pending ? null : productoId, config)
   const contexto = contextoConsulta.contexto
+  const productoOperativo = contexto?.operacion ?? null
   const lotes = useMemo(() => contexto?.lotes ?? [], [contexto])
-  const presentaciones = useMemo(() => contexto?.presentaciones ?? [], [contexto])
-  const controlLotes = config !== null && contexto?.controlLotes === true
-  const controlVencimiento = contexto?.controlVencimiento === true
+  const controlLotes = productoOperativo?.control_lotes === true
+  const controlVencimiento = productoOperativo?.control_vencimiento === true
   const saldo = contexto?.saldo ?? null
+  const unidadBase = productoOperativo?.unidad ?? producto?.unidad
   const opcionesCantidadActuales = useMemo(
-    () => opcionesCantidad(config, presentaciones, producto?.unidad ?? 'unidad'),
-    [config, presentaciones, producto?.unidad],
+    () => opcionesCantidad(config, productoOperativo, unidadBase ?? 'unidad'),
+    [config, productoOperativo, unidadBase],
   )
   const seleccion = opcionesCantidadActuales.find((opcion) => opcion.valor === campos.modo_cantidad)
-    ?? opcionesCantidadActuales[0]
+  const mostrarSelector = producto && (config !== null || campos.modo_cantidad !== 'base')
 
   const equivalencia = useMemo(() => {
-    if (!config || !producto || seleccion.valor === 'base') return null
+    if (!seleccion || seleccion.valor === 'base') return null
     const texto = campos.cantidad.trim()
     if (!texto) return null
     try {
-      return convertirCantidadBase(texto, seleccion.factor, { ...OPCIONES, unidad: producto.unidad })
+      return convertirCantidadBase(texto, seleccion.factor, { ...OPCIONES, unidad: unidadBase })
     } catch {
       return null
     }
-  }, [config, producto, campos.cantidad, seleccion])
+  }, [unidadBase, campos.cantidad, seleccion])
 
   const totalDistribuido = useMemo(() => {
     try {
       const valores = filasLotes.map((fila) => fila.cantidad.trim()).filter(Boolean)
       if (!valores.length) return '0.000'
-      const normalizados = valores.map((valor) => normalizarDecimal(valor, { ...OPCIONES, unidad: producto?.unidad }))
+      const normalizados = valores.map((valor) => normalizarDecimal(valor, { ...OPCIONES, unidad: unidadBase }))
       return sumarDecimales(normalizados, OPCIONES)
     } catch {
       return '—'
     }
-  }, [filasLotes, producto?.unidad])
+  }, [filasLotes, unidadBase])
 
   const firmaLotes = lotes.map((lote) => lote.id).join(',')
-  const cargandoContexto = configConsulta.pending || contextoConsulta.pending
+  const conservarLotes = configConsulta.pending || contextoConsulta.pending || !!configConsulta.error || !!contextoConsulta.error
 
   function crearFila(modo: FilaLoteMovimiento['modo']): FilaLoteMovimiento {
     const key = siguienteFila.current++
@@ -147,7 +149,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
     if (!controlLotes) {
       // Durante una recarga la configuración/contexto aún no están disponibles;
       // no se descartan las filas escritas por el usuario.
-      if (!cargandoContexto) setFilasLotes((actuales) => (actuales.length ? [] : actuales))
+      if (!conservarLotes) setFilasLotes((actuales) => (actuales.length ? [] : actuales))
       return
     }
     setFilasLotes((actuales) => {
@@ -157,7 +159,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
     })
     // La firma evita reiniciar filas por cambios de identidad del contexto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controlLotes, productoId, firmaLotes, cargandoContexto])
+  }, [controlLotes, productoId, firmaLotes, conservarLotes])
 
   function enfocar(campo?: string) {
     if (campo) document.getElementById(campo)?.focus()
@@ -209,25 +211,26 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
       locales.producto_id = ['Selecciona un producto activo del negocio activo.']
     }
     const opcion = seleccion
+    if (!opcion) locales.modo_cantidad = ['La presentación o unidad ya no está disponible. Elige cómo registrar la cantidad.']
     let cantidad = ''
     let cantidadBase = ''
     const texto = campos.cantidad.trim()
     if (!texto) locales.cantidad = ['La cantidad es requerida.']
-    else {
+    else if (opcion) {
       try {
         if (!config) {
-          const reglas = { ...OPCIONES, unidad: producto?.unidad }
+          const reglas = { ...OPCIONES, unidad: unidadBase }
           cantidad = normalizarDecimal(texto, reglas)
           if (aEnteroEscalado(cantidad, reglas) <= 0n) locales.cantidad = ['La cantidad debe ser mayor que cero.']
           cantidadBase = cantidad
         } else {
           const esBase = opcion.valor === 'base'
-          const reglas = { ...OPCIONES, unidad: esBase ? producto?.unidad : undefined }
+          const reglas = { ...OPCIONES, unidad: esBase ? unidadBase : undefined }
           cantidad = normalizarDecimal(texto, reglas)
           if (aEnteroEscalado(cantidad, reglas) <= 0n) {
             locales.cantidad = ['La cantidad debe ser mayor que cero.']
           } else {
-            cantidadBase = esBase ? cantidad : convertirCantidadBase(cantidad, opcion.factor, { ...OPCIONES, unidad: producto?.unidad })
+            cantidadBase = esBase ? cantidad : convertirCantidadBase(cantidad, opcion.factor, { ...OPCIONES, unidad: unidadBase })
           }
         }
       } catch (cause) {
@@ -238,11 +241,8 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
     if (!motivo) locales.motivo = ['El motivo es requerido.']
     else if (motivo.length > 255) locales.motivo = ['El motivo no puede superar 255 caracteres.']
 
-    let lotesPayload: AsignacionLoteSolicitud[] | null = null
-    if (config && producto && controlLotes) {
-      if (!contexto?.saldoConsultado) {
-        locales.producto_id = ['No se pudo cargar el saldo y la versión del producto. Actualiza los datos antes de continuar.']
-      }
+    let lotesPayload: (LoteEntradaSolicitud | LoteSalidaSolicitud)[] | null = null
+    if (config && productoOperativo && controlLotes && opcion) {
       if (filasLotes.length === 0) {
         locales.lotes = ['Agrega al menos un lote para distribuir la cantidad base.']
       } else {
@@ -257,7 +257,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
           }
           let cantidadLote: string
           try {
-            const reglas = { ...OPCIONES, unidad: producto.unidad }
+            const reglas = { ...OPCIONES, unidad: unidadBase }
             cantidadLote = normalizarDecimal(valor, reglas)
             if (aEnteroEscalado(cantidadLote, reglas) <= 0n) {
               locales[prefijo + 'cantidad'] = ['La cantidad del lote debe ser mayor que cero.']
@@ -330,15 +330,15 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
     const base: EntradaOperacion = {
       producto_id: producto!.id, tipo, cantidad, motivo,
     }
-    if (config) {
-      base.configuracion_version_esperada = config.version
-      base.unidad_esperada = producto!.unidad
-      if (saldo) base.version_esperada = saldo.version
+    if (productoOperativo && opcion) {
+      base.configuracion_version_esperada = productoOperativo.configuracion_version
+      base.unidad_esperada = productoOperativo.unidad
+      base.version_esperada = productoOperativo.existencia.version
       if (opcion.presentacionId !== undefined) {
         base.presentacion_id = opcion.presentacionId
         base.factor_esperado = opcion.factor
       } else if (opcion.unidadOperacion !== undefined) {
-        base.unidad_operacion = opcion.unidadOperacion as Unidad
+        base.unidad_operacion = opcion.unidadOperacion
       }
       if (controlLotes && lotesPayload) base.lotes = lotesPayload
     }
@@ -399,8 +399,12 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
   function actualizarDatos() {
     limpiarEstado()
     operacion.current.nueva()
-    configConsulta.reintentar()
-    if (config) void contextoConsulta.reintentar()
+    recargarContexto()
+  }
+
+  function recargarContexto() {
+    configConsulta.recargar()
+    if (config) contextoConsulta.reintentar()
   }
 
   return <FormModal
@@ -422,36 +426,37 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
       {opciones.map((opcion) => <option key={opcion.id} value={opcion.id}>{opcion.sku} — {opcion.nombre}</option>)}
     </SelectField>
 
-    {configConsulta.error && <ApiFeedback error={configConsulta.error} onRetry={configConsulta.reintentar} />}
+    {configConsulta.error && <ApiFeedback error={configConsulta.error} onRetry={configConsulta.recargar} />}
     {producto && configConsulta.pending && <Loading>Cargando configuración de productos…</Loading>}
 
-    {producto && config && <>
+    {mostrarSelector && <>
       {contextoConsulta.pending && <Loading>Cargando saldo, presentaciones y lotes…</Loading>}
-      {contextoConsulta.error && <ApiFeedback error={contextoConsulta.error} onRetry={contextoConsulta.reintentar} />}
+      {contextoConsulta.error && <ApiFeedback error={contextoConsulta.error} onRetry={recargarContexto} />}
       {saldo && <p className="feedback" role="note">
-        Saldo actual: {saldo.cantidad} {producto.unidad}. Versión: {saldo.version}.
-        {saldo.vendible !== undefined && <> Vendible: {saldo.vendible} {producto.unidad}.</>}
+        Saldo actual: {saldo.cantidad} {unidadBase}. Versión: {saldo.version}.
+        {saldo.vendible !== undefined && <> Vendible: {saldo.vendible} {unidadBase}.</>}
       </p>}
-      <SelectField id="modo_cantidad" name="modo_cantidad" label="Cantidad en" value={seleccion.valor}
+      <SelectField id="modo_cantidad" name="modo_cantidad" label="Cantidad en" value={seleccion?.valor ?? ''}
         errors={errores.modo_cantidad} onChange={(event) => cambiarModoCantidad(event.target.value)}>
+        {!seleccion && <option value="" disabled>Vuelve a elegir la presentación o unidad</option>}
         {opcionesCantidadActuales.map((opcion) => <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>)}
       </SelectField>
       <TextField id="cantidad" name="cantidad" label="Cantidad" inputMode="decimal" value={campos.cantidad}
-        hint={seleccion.valor === 'base'
-          ? `Unidad base: ${producto.unidad}.`
+        hint={!seleccion ? 'Confirma la presentación o unidad antes de registrar.' : seleccion.valor === 'base'
+          ? `Unidad base: ${unidadBase}.`
           : equivalencia
-            ? `Equivale a ${equivalencia} ${producto.unidad} base.`
-            : `Se convertirá a ${producto.unidad} base antes de confirmar.`}
+            ? `Equivale a ${equivalencia} ${unidadBase} base.`
+            : `Se convertirá a ${unidadBase} base antes de confirmar.`}
         errors={errores.cantidad} onChange={(event) => cambiarCantidad(event.target.value)} />
-      {controlLotes && <DistribucionLotesMovimiento
+      {config && productoOperativo && controlLotes && <DistribucionLotesMovimiento
         tipo={tipo}
         filas={filasLotes}
         lotes={lotes}
-        unidad={producto.unidad}
+        unidad={productoOperativo.unidad}
         controlVencimiento={controlVencimiento}
         permitirVencimiento={config.vencimientos}
         errores={errores}
-        resumen={`Total distribuido: ${totalDistribuido} ${producto.unidad} base de ${equivalencia ?? (seleccion.valor === 'base' ? (campos.cantidad.trim() || '—') : '—')} ${producto.unidad} base.`}
+        resumen={`Total distribuido: ${totalDistribuido} ${unidadBase} base de ${equivalencia ?? (seleccion?.valor === 'base' ? (campos.cantidad.trim() || '—') : '—')} ${unidadBase} base.`}
         onCambiar={cambiarFila}
         onAgregarExistente={() => agregarFila('existente')}
         onAgregarNuevo={tipo === 'entrada' ? () => agregarFila('nuevo') : undefined}
@@ -459,7 +464,7 @@ export function RegistrarMovimientoModal({ tipo, negocioId, onRegistrado, onClos
       />}
     </>}
 
-    {(!config || !producto) && <TextField id="cantidad" name="cantidad" label="Cantidad" inputMode="decimal" value={campos.cantidad}
+    {!mostrarSelector && <TextField id="cantidad" name="cantidad" label="Cantidad" inputMode="decimal" value={campos.cantidad}
       hint={producto ? `Unidad: ${producto.unidad}` : 'Selecciona un producto para ver su unidad.'}
       errors={errores.cantidad} onChange={(event) => cambiarCantidad(event.target.value)} />}
 

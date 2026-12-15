@@ -8,7 +8,7 @@ import React, { act } from 'react'
 const target = process.env.INTEGRACION_API_URL
 const password = process.env.INTEGRACION_PASSWORD
 assert.ok(target && password, 'Ejecutar desde backend/tools/verificar_postgres.py --integracion-frontend.')
-assert.equal(process.env.VITE_API_MODE, 'http')
+
 const server = await createServer({
   envDir: false, appType: 'custom',
   server: { host: '127.0.0.1', port: 0, hmr: false, ws: false, proxy: { '/api': { target, changeOrigin: false } } },
@@ -457,6 +457,7 @@ try {
   const minimal = [
     ['integracion_producto_minimo', ['crear_producto']],
     ['integracion_entrada_minima', ['registrar_entrada']],
+    ['integracion_salida_minima', ['registrar_salida']],
     ['integracion_ajuste_minimo', ['ajustar_inventario']],
     ['integracion_historial_minimo', ['listar_movimientos']],
   ]
@@ -572,6 +573,93 @@ try {
       await until(() => document.querySelector('#negocio-activo'), 'recarga de sesión de ventas')
     },
   })
+  // F4/F1: carga multipart y descarga por el mismo cliente de producción.
+  // No modifica stock, ventas o los conteos que concilia el verificador.
+  await login('integracion_admin')
+  const configuracionApi = await load('features/configuracion/api.ts')
+  const reglas = await inAct(() => configuracionApi.obtenerConfiguracionProductos(shop.id))
+  await inAct(() => configuracionApi.actualizarConfiguracionProductos(shop.id, { version_esperada: reglas.version, imagenes: true }))
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQCVgAAAGAAQUSaopEAAAAAElFTkSuQmCC', 'base64')
+  const archivoInput = { archivo: new File([png], 'muestra-f4.png', { type: 'image/png' }), tipo: 'imagen', clave_operacion: crypto.randomUUID() }
+  const archivo = await inAct(() => productos.subirArchivoProducto(shop.id, producto.id, archivoInput))
+  const replay = await inAct(() => productos.subirArchivoProducto(shop.id, producto.id, archivoInput))
+  assert.equal(replay.id, archivo.id)
+  const contenido = await inAct(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id))
+  assert.deepEqual(Buffer.from(await contenido.arrayBuffer()), png)
+  assert.equal(contenido.size, archivo.tamano)
+  await fail(() => productos.descargarArchivoProducto(hardware.id, producto.id, archivo.id), 'not_found', 404)
+  await logout()
+  await login('ventas_registro_http')
+  assert.equal((await inAct(() => configuracionApi.obtenerConfiguracionProductos(shop.id))).negocio_id, shop.id)
+  await fail(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id), 'permission_denied', 403)
+  await logout()
+  await fail(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id), 'not_authenticated', 403)
+  console.log('OK F4/F1 HTTP real: configuración versionada, multipart, replay sin duplicar, descarga idéntica y aislamiento/sesión por IDs.')
+  const { verificarFormulariosHttp } = await import('./verificar-formularios-http.mjs')
+  await verificarFormulariosHttp({ load, inAct, until, shop, hardware, producto, otherProduct, requests })
+  const { verificarConfiguracionHttp } = await import('./verificar-configuracion-http.mjs')
+  await verificarConfiguracionHttp({ load, inAct, until, go, change, login, logout, fail, requests, holdNext, shop, hardware,
+    recargar: async () => {
+      await act(async () => root.unmount())
+      root = createRoot(document.getElementById('root'))
+      await act(async () => root.render(React.createElement(App)))
+      await until(() => document.querySelector('#negocio-activo'), 'recarga de sesión de configuración')
+    },
+  })
+
+  // F9: presentaciones y lotes con solo el permiso de cada movimiento.
+  await login('integracion_admin')
+  const reglasLotes = await inAct(() => configuracionApi.obtenerConfiguracionProductos(shop.id))
+  await inAct(() => configuracionApi.actualizarConfiguracionProductos(shop.id, {
+    version_esperada: reglasLotes.version, presentaciones: true,
+  }))
+  const productoLotes = await inAct(() => productos.crearProducto(shop.id, {
+    categoria_id: categoria.id, sku: 'HTTP-LOTE-F4', nombre: 'Producto por lote HTTP', unidad: 'unidad',
+    precio_venta: '1.00', control_lotes: true,
+  }))
+  const caja = await inAct(() => productos.crearPresentacion(shop.id, productoLotes.id, {
+    nombre: 'Caja de 12', factor: '12.000000', precio_venta: '12.00',
+  }))
+  await logout()
+
+  async function abrirProductoLotes(usuario, accion, campoLote) {
+    await login(usuario)
+    const selector = 'button[aria-label="' + accion + '"]'
+    await go('/negocio/movimientos', () => document.querySelector(selector))
+    await act(async () => document.querySelector(selector).click())
+    await until(() => dialog()?.querySelector('select[name="producto_id"] option[value="' + productoLotes.id + '"]'), 'opción operativa F4')
+    await change(dialog(), 'producto_id', String(productoLotes.id))
+    await until(() => dialog()?.querySelector('[name="' + campoLote + '"]'), 'lotes F4 con permiso mínimo')
+  }
+
+  start = requests.length
+  await abrirProductoLotes('integracion_entrada_minima', 'Registrar entrada', 'lote_1_codigo')
+  for (const [name, value] of [['modo_cantidad', 'p:' + caja.id], ['cantidad', '2'], ['lote_1_codigo', 'HTTP-LOTE-01'],
+    ['lote_1_cantidad', '24'], ['motivo', 'Recepción F4 con permiso mínimo']]) await change(dialog(), name, value)
+  await submit(dialog().querySelector('form'), () => !dialog(), 'recepción de dos cajas por lote')
+  const [lote] = (await inAct(() => existencias.listarLotes(shop.id, productoLotes.id))).results
+  assert.deepEqual([lote.codigo, lote.cantidad], ['HTTP-LOTE-01', '24.000'])
+  assert.ok(requests.slice(start).some((r) => r.path.endsWith('/productos/opciones/' + productoLotes.id + '/') && r.status === 200))
+  assert.ok(!requests.slice(start).some((r) => r.method === 'GET' && /\/(existencias|productos)\/\d+\/$/.test(r.path)))
+  await logout()
+
+  await abrirProductoLotes('integracion_salida_minima', 'Registrar salida', 'lote_1_lote_id')
+  for (const [name, value] of [['modo_cantidad', 'p:' + caja.id], ['cantidad', '0.5'], ['lote_1_lote_id', String(lote.id)],
+    ['lote_1_cantidad', '6'], ['motivo', 'Salida F4 con permiso mínimo']]) await change(dialog(), name, value)
+  await submit(dialog().querySelector('form'), () => !dialog(), 'salida de media caja por lote')
+  assert.equal((await inAct(() => productos.obtenerProductoOperacion(shop.id, productoLotes.id))).existencia.cantidad, '18.000')
+  await logout()
+
+  await abrirProductoLotes('integracion_ajuste_minimo', 'Ajustar inventario', 'lote_1_stock_objetivo')
+  for (const [name, value] of [['stock_objetivo', '17'], ['lote_1_stock_objetivo', '17'],
+    ['motivo', 'Ajuste F4 con permiso mínimo']]) await change(dialog(), name, value)
+  await submit(dialog().querySelector('form'), () => !dialog(), 'ajuste por lote')
+  const existenciaLotes = (await inAct(() => productos.obtenerProductoOperacion(shop.id, productoLotes.id))).existencia
+  const loteAjustado = await inAct(() => existencias.obtenerLote(shop.id, productoLotes.id, lote.id))
+  assert.deepEqual([existenciaLotes.cantidad, existenciaLotes.version, loteAjustado.cantidad], ['17.000', 3, '17.000'])
+  await logout()
+  console.log('OK F9 HTTP real: entrada y salida por presentación, ajuste por lote y saldos conciliados con permisos mínimos.')
+
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import React, { act } from 'react'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/vite.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost:5173/' })
 const originals = new Map()

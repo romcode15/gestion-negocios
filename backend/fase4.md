@@ -2,7 +2,7 @@
 
 ## Estado y referencias
 
-La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las API funcionales siguen siendo las fases 1–3: las rutas nuevas de configuración, catálogo ampliado y lotes se implementan en #124 y siguientes. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
+La base B2 (#121) implementa los modelos, migraciones y primitivas compartidas de esta guía sobre el contrato B1 (#120). Las entregas #124–#131 y #122 ya están integradas: configuración, catálogo y consultas ampliadas, archivos privados, inventario por lote, vencimientos, ventas y seeder ampliado. El [cierre backend B4 (#123)](CIERRE_FASE4.md) agrega el recorrido HTTP integral, auditoría independiente y ejecución reproducible; su integración y comprobación en `dev` habilitan #132. Swagger refleja las rutas implementadas. El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) fija campos, rutas, JSON, permisos y errores; no duplicarlos o cambiarlos en una implementación individual.
 
 Leer [README](README.md), [API](API.md), [modelo vigente](MODELOS.md), [seeder](SEED_DESARROLLO.md) y [flujo GitHub](../guiagithub.md). PR hacia `dev`; una rama por issue. La revisión/integración del contrato precede a la rama B2.
 
@@ -104,6 +104,59 @@ Los selectores de opciones operativas validan el permiso de la acción, no reuti
 
 Orden de creación dentro de las futuras transacciones: una transición activa primero la política del producto mientras aún no hay lotes/registro de transición y luego crea su auditoría, lotes y asignaciones; todo revierte junto ante fallo. Una devolución de venta crea movimiento total y vínculo de anulación antes de guardar las asignaciones que referencian una salida conocida. Estas validaciones impiden modificar después una política trazada o vincular una devolución a otro detalle. Los flujos F4 solo quedan operativos cuando sus servicios estén implementados; la base B2 no habilita esas operaciones por crear sus modelos.
 
+## Lotes y saldos por lote · #128
+
+Implementado en `inventario/lotes.py`. Las primitivas no conceden permisos; el servicio invocador autoriza y bloquea en el orden del contrato. Errores de dominio: `rest_framework.exceptions.ValidationError`.
+
+```python
+obtener_o_crear_lote(negocio_id, producto_id, *, codigo, fecha_vencimiento=None)  # Lote con SaldoLote
+bloquear_saldos_lote(negocio_id, producto_id, lote_ids)  # {lote_id: SaldoLote}
+aplicar_asignaciones_lote(movimiento, asignaciones)  # [AsignacionMovimientoLote]
+disponibilidad_por_lotes(producto, *, hoy)  # {fisica, vendible, no_vendible}
+planificar_fefo(producto, cantidad_base, *, hoy)  # [{lote_id, cantidad positiva}]
+filtro_vendible(*, control_vencimiento, hoy, prefijo="")  # Q
+```
+
+Todas salvo `disponibilidad_por_lotes` y `filtro_vendible` exigen `atomic()`. Secuencia de una escritura (B10/B3): `bloquear_existencias` → `obtener_o_crear_lote` si hay lote nuevo (o `planificar_fefo`) → `aplicar_delta_bloqueado` → `aplicar_asignaciones_lote(movimiento, ...)`. `asignaciones` usa cantidades Decimal firmadas en unidad base (`{lote_id, cantidad}`, más `origen_asignacion_id` o `devolucion_historica` en devoluciones). Deben sumar el delta del movimiento y conciliar con Existencia. Si falla, revertir toda la transacción: no capturar el error dejando el movimiento total. Los errores usan rutas `lotes.N.campo` según el orden recibido.
+
+El producto debe tener ya `control_lotes=true`; estas primitivas no lo activan sobre stock previo. La asignación inicial y el saldo de los lotes de una transición son responsabilidad de #130.
+
+## Movimientos y ajustes por lote · #129
+
+Implementado en `api/inventario/services.py::registrar_movimiento` (único punto de escritura de entradas, salidas y ajustes) y `api/inventario/ampliaciones.py` (forma del cuerpo, conversión, valores esperados y desglose). Conserva `POST movimientos/` y `POST ajustes/`, permisos separados, `clave_operacion` y los cuerpos F2: una solicitud F2 sobre un producto básico conserva huella, respuesta y snapshots nulos.
+
+Orden de bloqueo: transacción → configuración compartida → producto → existencia → presentación → lotes/saldos por ID. Luego `aplicar_delta_bloqueado` (con los snapshots) y, solo en producto controlado, `obtener_o_crear_lote` → `aplicar_asignaciones_lote`. Los lotes nuevos se crean **después** del movimiento total: una repetición confirmada nunca los crea y cualquier fallo posterior revierte total, saldos, asignaciones y lotes nuevos, porque la transacción es única.
+
+- Campos opcionales: `presentacion_id` (o `unidad_operacion`, excluyentes), `version_esperada`, `lotes`, `configuracion_version_esperada`, `unidad_esperada`, `factor_esperado`. Con presentación, unidad de operación o lotes, o con producto controlado, se exigen configuración y unidad base esperadas (y factor con presentación). Un valor distinto responde 409.
+- Conversión: `catalogo.unidades.convertir_a_base`, sin redondeo; unidad habilitada y presentación activa del producto con capacidad encendida. Se guardan `presentacion`, nombre, `unidad_operacion`, `cantidad_operacion` firmada y `factor_conversion`; el ajuste usa unidad base y factor 1.
+- Producto controlado: entrada/salida exigen `version_esperada` y `lotes` en unidad base que suman la cantidad convertida. Entrada: `{lote_id,cantidad}` o `{codigo,fecha_vencimiento,cantidad}`; salida solo `{lote_id,cantidad}`; máximo 100 y sin repetir. Ajuste: `{lote_id,stock_objetivo}` o `{codigo,fecha_vencimiento,stock_objetivo}`; los lotes no mencionados conservan su saldo y la suma de deltas debe igualar el delta total, que no puede ser cero. Producto no controlado con lista no vacía: 400. Un producto controlado sin `lotes` también es 400, por lo que no queda movimiento total sin desglose.
+- Huella: solo suma al algoritmo F2 los campos F4 enviados; los lotes se ordenan para que el orden de entrada no cambie la huella.
+- Respuesta e historial agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes` (`{id,lote_id,codigo,fecha_vencimiento,cantidad,saldo_anterior,saldo_posterior}`).
+
+Pruebas: `api/inventario/tests/test_movimientos_lotes.py` (conversión, esperados/409, forma y rutas de error, rollback de última asignación, ajuste por objetivos, idempotencia, API y dos conexiones PostgreSQL).
+
+## Vencimientos, alertas y transición de stock previo · #130
+
+**Transición** (`api/inventario/transicion.py::transicionar_stock_a_lotes`, `POST productos/{id}/transicion-lotes/`, permiso `transicionar_lotes`). Identifica el saldo físico de un producto entre lotes sin aumentar el total ni escribir movimientos: crea el `TransicionLotes`, sus `AsignacionTransicionLote` y los lotes con `cantidad` y `version=1`, activa `control_lotes` (y `control_vencimiento` si se pide) y sube la versión de la existencia **una vez**. Orden de bloqueo: configuración compartida → producto → existencia → lotes. Conciliación: `Existencia.version = movimientos + transiciones` y suma de lotes = existencia.
+
+- Todos los campos son obligatorios: `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `clave_operacion`, `motivo`, `control_vencimiento` (booleano JSON) y `lotes` (`[]` si el saldo es cero). La suma debe ser exactamente la existencia; si no, 400 en `lotes`. Con vencimiento exigido, todas las fechas son obligatorias.
+- 409: versión, configuración o unidad esperadas distintas; clave ya usada por otro actor o con otro contenido; producto que ya tiene transición o lotes (política inmutable). Una repetición idéntica y autorizada devuelve 201 con la transición original, sin redistribuir ni comprobar el estado actual.
+- 400: negocio sin lotes o sin vencimientos habilitados, producto inactivo, lotes inválidos (`lotes.N.campo`).
+- 404 (vista): producto ajeno o inexistente. `GET` devuelve la transición (`transicionar_lotes` o `consultar_existencias`) o 404 si no existe.
+- Un producto creado ya con `control_lotes` y sin lotes puede completar su política por esta vía; una vez que existen lotes es inmutable.
+
+**Desde v1** (productos con saldo): ejecutar la transición por producto con la versión de existencia leída por API; el historial y las ventas anteriores no se modifican y el saldo no se ingresa de nuevo. Después, entradas, salidas y ajustes exigen `lotes` (#129). La carga de datos de desarrollo con 80 lotes pertenece a B12.
+
+**Alertas** (`GET vencimientos/`, permiso `consultar_existencias`): lotes del negocio. Sin `estado` devuelve próximos y vencidos con saldo, del más urgente al menos; `estado=vigente|proximo|vencido|sin_fecha` fija el estado, `producto_id` (debe ser del negocio), `search` (código, nombre o SKU) y `con_stock=false` (incluye lotes en cero). El día de corte (`America/Guayaquil`) y `dias_alerta_vencimiento` se fijan una vez por petición. `cantidad` es física y `vendible` descuenta lo vencido o sin fecha cuando el producto exige vencimiento. `existencias/` agrega `control_lotes`, `vendible` y `no_vendible` (física menos vendible; `cantidad` y `bajo_minimo` siguen siendo físicos).
+
+**FEFO** (`inventario.lotes.planificar_fefo`): vence primero la fecha más cercana, después los lotes sin fecha (solo si el producto no exige vencimiento) y el ID ascendente en empates. Una venta nunca descuenta vencidos; una salida manual sí, con motivo.
+
+**Anular una venta previa sin lotes tras la activación** (primitiva para B3, en `api/inventario/ampliaciones.py`): `normalizar_lotes_devolucion(lotes)` valida `{lote_id | codigo+fecha_vencimiento, cantidad}` en base y `aplicar_devolucion_historica(movimiento, producto, lotes)` desglosa la entrada de la anulación, marcando cada asignación como `devolucion_historica`. Deben sumar exactamente la cantidad base histórica; nunca crea un lote genérico ni sin fecha cuando el producto la exige. B3 antepone su ruta (`asignaciones_historicas.N.`) a los errores `lotes.N.campo` y pide el envío solo para los detalles requeridos. Restaurar un lote vencido no lo vuelve vendible.
+
+**Devolución a origen vencido**: `aplicar_asignaciones_lote` acepta devolver al lote original aunque hoy esté vencido; el vencimiento impide vender de nuevo, no conservar el stock.
+
+Pruebas: `api/inventario/tests/test_transicion.py` (servicio, API y dos conexiones PostgreSQL contra repetición, entrada y salida) y `api/inventario/vencimientos/tests/test_vencimientos.py` (fronteras con reloj controlado, umbral, permisos, IDs ajenos y existencias).
+
 ## Venta y anulación · #122
 
 Conservar imports `ventas.services.confirmacion.confirmar_venta` y `ventas.services.anulacion.anular_venta`. Ampliaciones:
@@ -118,6 +171,23 @@ anular_venta(contexto, venta_id, *, clave_operacion, motivo,
 Leer el apartado de venta del contrato común antes de cambiar DetalleVenta, huellas o vínculos. Cantidad operativa determina importe; cantidad base determina stock. Una línea → un movimiento total → varias asignaciones de lote. Confirmación siempre FEFO, anulación siempre origen original; devolución histórica exige la asignación verificada del contrato y queda marcada como tal. Nunca llamar registrar_movimiento como usuario con permiso manual ficticio para vender: usar primitivas internas desde el servicio de ventas autorizado.
 
 Idempotencia reconoce solo la constraint que representa la colisión esperada; no convertir todos los IntegrityError en 409. El rollback del savepoint precede a conciliar la operación ganadora. Revalidar acceso después de espera por unicidad, incluso en replay. No usar precio, nombre o factor actual para devolver una venta confirmada.
+
+### APIs y lecturas implementadas
+
+`ventas/services/fase4.py` normaliza los campos nuevos y prepara conversión y
+FEFO usando `catalogo.unidades` e `inventario.lotes`. `devoluciones.py` identifica
+el origen y valida las devoluciones históricas. Confirmación/anulación conservan
+sus firmas anteriores y agregan los parámetros opcionales documentados arriba.
+No se agregan migraciones ni se reescriben detalles o huellas v1.
+
+Las opciones de venta exponen stock **vendible**, configuración, presentaciones
+y código de barras. El detalle agrega snapshots, asignaciones originales y
+`requiere_asignacion_historica`; el historial de movimientos muestra el origen de
+cada devolución. La nueva ruta de opciones de devolución exige solo
+`anular_venta`, filtra por venta/detalle/producto/negocio y no expone saldos.
+
+Ver [guía operativa y ejemplos](VENTAS_FASE4.md). La ampliación de datos de B12
+(#131) y el cierre B4 (#123) conservan su alcance y dependencias.
 
 ## Almacenamiento privado
 
@@ -139,7 +209,7 @@ El callback devuelve exclusivamente `fecha_base` ISO y `referencias`, dict de et
 {"fecha_base":"2026-12-04","referencias":{"catalogo.Marca":[42]}}
 ```
 
-El helper exige la clave v1 entre las dependencias, comprueba que sus registros y los pasos anteriores existan y rechaza metadatos extra donde podrían terminar credenciales. No registra automáticamente callbacks de B5/B6/B7/B12 ni agrega todavía la opción --ampliar-fase4.
+El helper exige la clave v1 entre las dependencias, comprueba que sus registros y los pasos anteriores existan y rechaza metadatos extra donde podrían terminar credenciales. El comando de #131 ya publica `--ampliar-fase4`: ejecuta los callbacks de catálogos, productos, archivos e inventario en ese orden.
 
 Cada ampliación se apoya en los IDs originales, no en que el negocio se llame igual después de editarlo. Si una precondición no se cumple, devolver CommandError con explicación y rollback del paso. Preservar pasos ya completados; reanudar el faltante sin restaurar credenciales/configuración. El manifiesto v1 y su modo sin ampliación conservan su contrato público.
 
@@ -165,10 +235,18 @@ Desde backend, con dependencias locales instaladas:
 # Base B2: conversiones/modelos, locks reales, pasos versionados y upgrade F3/v1.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py tests.test_base_fase4 tests.test_concurrencia_base_fase4 tests.test_pasos_desarrollo tests.integration.test_migracion_fase4
 
-# Cuando se implementen las respectivas pruebas, usar sus etiquetas o toda la suite.
+# Cierre B4 por HTTP real, OpenAPI y seeder v1/F4, con storage temporal.
+.\.venv\Scripts\python.exe tools/verificar_postgres.py tests.integration.test_fase4 api.common.test_schema.DocumentacionTests --seed-desarrollo
+
+# Regresión completa, formularios React y dataset ampliado.
 .\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo
 .\.venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn
 node tools/verificar_swagger.mjs
 ```
 
 El cierre #123 revisa el contrato implementado, seguridad, migraciones, seeder ampliado y pruebas antes de habilitar frontend. No cerrar por una suite de modelos si aún faltan endpoints o por pruebas HTTP con respuestas sustituidas. Registrar en el PR issue, módulos, comandos/resultados, escenario y límites. Las revisiones de las bases de Romel se coordinan con otro integrante según la guía GitHub; no declarar revisión de Henry sin que haya ocurrido.
+
+La [guía de cierre](CIERRE_FASE4.md) detalla la copia limpia, el aislamiento de
+base/archivos, la conciliación por procesos separados y los contratos operativos
+que Henry debe consumir. La opción `--seed-desarrollo` verifica v1 y los cuatro
+pasos ampliados: 214 productos, 49 ventas/13 anuladas y 80 lotes.

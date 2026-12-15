@@ -18,8 +18,9 @@ from tests.support.fase3 import anular_venta_prueba, crear_producto_venta_prueba
 from ventas.models import AnulacionVenta, Venta
 
 CAMPOS_RESUMEN = {"id", "negocio_id", "estado", "total", "vendedor", "creado_en"}
-CAMPOS_DETALLE = CAMPOS_RESUMEN | {"clave_operacion", "observaciones", "detalles", "anulacion"}
-CAMPOS_LINEA = {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal"}
+CAMPOS_DETALLE = CAMPOS_RESUMEN | {"clave_operacion", "observaciones", "detalles", "anulacion", "requiere_asignacion_historica"}
+CAMPOS_LINEA = {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal",
+                "cantidad_base", "factor_conversion", "presentacion_id", "presentacion_nombre", "origen_stock", "lotes"}
 
 
 def utc(*partes):
@@ -232,7 +233,8 @@ class DetalleTests(BaseConsultas):
     def test_detalle_sin_n_mas_uno(self):
         contexto = resolver_contexto_negocio(self.tienda.administrador, self.negocio.pk)
         for venta in (self.v1, self.v2):
-            with self.subTest(venta=venta.pk), self.assertNumQueries(2):
+            # Cabecera, detalles, vínculos, movimientos y asignaciones: coste fijo.
+            with self.subTest(venta=venta.pk), self.assertNumQueries(5):
                 VentaDetalleSerializer(venta_con_detalle(contexto).get(pk=venta.pk)).data
 
     def test_metodos_de_escritura_no_existen(self):

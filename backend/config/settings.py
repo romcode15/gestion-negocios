@@ -116,10 +116,11 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Gestión de Negocios · API",
-    "DESCRIPTION": "API de fases 1–3: accesos, catálogo, inventario y ventas. Usar csrf → login → operaciones → logout. Las escrituras usan sesiones y CSRF.",
+    "DESCRIPTION": "API de accesos, catálogo, inventario y ventas, con ampliaciones de fase 4. Usar csrf → login → operaciones → logout. Las escrituras usan sesiones y CSRF.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {"UnidadEnum": "catalogo.models.Producto.Unidad"},
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "SWAGGER_UI_SETTINGS": {

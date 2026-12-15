@@ -16,11 +16,12 @@ import {
 } from '../../../lib/decimales'
 import { listarProductosOpciones } from '../../productos/api'
 import type { ProductoOpcion } from '../../productos/types'
+import type { LoteAjusteSolicitud } from '../../existencias/lotes'
 import { registrarAjuste } from '../api'
-import type { Movimiento, ObjetivoLoteSolicitud, RegistrarAjusteSolicitud } from '../types'
+import type { Movimiento, RegistrarAjusteSolicitud } from '../types'
 import { ObjetivosLotesAjuste } from './DistribucionLotes'
 import type { FilaLoteAjuste } from './DistribucionLotes'
-import { useConfiguracionProductos, useContextoProducto } from './inventarioF4'
+import { useConfiguracionInventario, useContextoProducto } from './inventarioF4'
 
 type Campos = { producto_id: string; stock_objetivo: string; motivo: string }
 type Errores = Record<string, string[]>
@@ -35,6 +36,16 @@ interface Props {
 const CAMPOS: (keyof Campos)[] = ['producto_id', 'stock_objetivo', 'motivo']
 const OPCIONES = { escala: 3, precision: 14, campo: 'stock_objetivo' } as const
 const REINTENTABLES = ['network_error', 'csrf_failed']
+
+function objetivoTrasRecarga(fila: FilaLoteAjuste | undefined, cantidadActual: string): string {
+  if (!fila) return cantidadActual
+  try {
+    if (compararDecimales(fila.stockObjetivo.trim(), fila.cantidadActual, OPCIONES) === 0) return cantidadActual
+  } catch {
+    // Conserva incluso un objetivo incompleto para que se pueda corregir.
+  }
+  return fila.stockObjetivo
+}
 
 // La opción es paginada en el servidor; se acumula por página sin seguir URLs `next`.
 async function cargarOpciones(negocioId: number | null, signal: AbortSignal): Promise<ProductoOpcion[]> {
@@ -108,20 +119,22 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
   const producto = opciones.find((opcion) => String(opcion.id) === campos.producto_id)
   const productoId = producto?.id ?? null
 
-  const configConsulta = useConfiguracionProductos(negocioId)
+  const configConsulta = useConfiguracionInventario()
   const config = configConsulta.config
   // El ajuste F2 siempre necesita el saldo; se consulta aunque la configuración F4 no exista.
-  const contextoConsulta = useContextoProducto(negocioId, productoId, config, true)
+  const contextoConsulta = useContextoProducto(negocioId, configConsulta.pending ? null : productoId, config, true)
   const contextoProducto = contextoConsulta.contexto
+  const productoOperativo = contextoProducto?.operacion ?? null
   const saldo = contextoProducto?.saldo ?? null
   const lotes = useMemo(() => contextoProducto?.lotes ?? [], [contextoProducto])
-  const controlLotes = config !== null && contextoProducto?.controlLotes === true
-  const controlVencimiento = contextoProducto?.controlVencimiento === true
+  const controlLotes = productoOperativo?.control_lotes === true
+  const controlVencimiento = productoOperativo?.control_vencimiento === true
+  const unidadBase = productoOperativo?.unidad ?? producto?.unidad
 
   const firmaLotes = lotes
     .map((lote) => [lote.id, lote.codigo, lote.cantidad, lote.fecha_vencimiento ?? ''].join(':'))
     .join(',')
-  const cargandoContexto = configConsulta.pending || contextoConsulta.pending
+  const conservarLotes = configConsulta.pending || contextoConsulta.pending || !!configConsulta.error || !!contextoConsulta.error
 
   useEffect(() => {
     if (productoId === null) {
@@ -131,11 +144,10 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
     if (!config || !controlLotes) {
       // Durante una recarga la configuración/contexto aún no están disponibles;
       // no se descartan los objetivos escritos por el usuario.
-      if (!cargandoContexto) setFilasLotes((actuales) => (actuales.length ? [] : actuales))
+      if (!conservarLotes) setFilasLotes((actuales) => (actuales.length ? [] : actuales))
       return
     }
     setFilasLotes((actuales) => {
-      // Cada lote existente conserva el objetivo ya escrito al recargar saldos.
       const existentes: FilaLoteAjuste[] = lotes.map((lote) => {
         const previa = actuales.find((fila) => fila.modo === 'existente' && Number(fila.loteId) === lote.id)
         return {
@@ -144,7 +156,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
           loteId: String(lote.id),
           codigo: lote.codigo,
           fechaVencimiento: lote.fecha_vencimiento ?? '',
-          stockObjetivo: previa?.stockObjetivo ?? lote.cantidad,
+          stockObjetivo: objetivoTrasRecarga(previa, lote.cantidad),
           cantidadActual: lote.cantidad,
         }
       })
@@ -152,7 +164,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
     })
     // La firma evita reiniciar objetivos por cambios de identidad del contexto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, productoId, controlLotes, firmaLotes, cargandoContexto])
+  }, [config, productoId, controlLotes, firmaLotes, conservarLotes])
 
   function enfocar(campo?: string) {
     if (campo) document.getElementById(campo)?.focus()
@@ -205,7 +217,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
     } else if (!saldo) {
       locales.producto_id = ['Carga el saldo del producto antes de ajustar.']
     }
-    const opcionesDecimal = { ...OPCIONES, unidad: producto?.unidad }
+    const opcionesDecimal = { ...OPCIONES, unidad: unidadBase }
     let stockObjetivo = ''
     const texto = campos.stock_objetivo.trim()
     if (!texto) locales.stock_objetivo = ['El stock objetivo es requerido.']
@@ -226,8 +238,8 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
     if (!motivo) locales.motivo = ['El motivo es requerido.']
     else if (motivo.length > 255) locales.motivo = ['El motivo no puede superar 255 caracteres.']
 
-    let lotesPayload: ObjetivoLoteSolicitud[] | null = null
-    if (config && producto && controlLotes && saldo && !locales.stock_objetivo) {
+    let lotesPayload: LoteAjusteSolicitud[] | null = null
+    if (config && productoOperativo && controlLotes && saldo && !locales.stock_objetivo) {
       if (filasLotes.length === 0) {
         locales.lotes = ['El producto controla lotes; agrega objetivos por lote o un lote nuevo.']
       } else {
@@ -244,7 +256,7 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
           }
           let objetivo: string
           try {
-            const reglas = { ...OPCIONES, unidad: producto.unidad, campo: prefijo + 'stock_objetivo' }
+            const reglas = { ...OPCIONES, unidad: unidadBase, campo: prefijo + 'stock_objetivo' }
             objetivo = normalizarDecimal(valor, reglas)
             const escalado = aEnteroEscalado(objetivo, reglas)
             if (escalado < 0n) {
@@ -324,9 +336,9 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
       version_esperada: saldo!.version,
       motivo,
     }
-    if (config) {
-      base.configuracion_version_esperada = config.version
-      base.unidad_esperada = producto!.unidad
+    if (productoOperativo) {
+      base.configuracion_version_esperada = productoOperativo.configuracion_version
+      base.unidad_esperada = productoOperativo.unidad
       if (controlLotes && lotesPayload) base.lotes = lotesPayload
     }
     return { errores: {}, mapa, solicitud: operacion.current.preparar(base) }
@@ -385,7 +397,11 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
   function actualizarSaldo() {
     limpiarEstado()
     operacion.current.nueva()
-    configConsulta.reintentar()
+    recargarContexto()
+  }
+
+  function recargarContexto() {
+    configConsulta.recargar()
     contextoConsulta.reintentar()
   }
 
@@ -407,30 +423,30 @@ export function AjusteInventarioModal({ negocioId, onAjustado, onClose }: Props)
       <option value="">Selecciona un producto</option>
       {opciones.map((opcion) => <option key={opcion.id} value={opcion.id}>{opcion.sku} — {opcion.nombre}</option>)}
     </SelectField>
-    {configConsulta.error && <ApiFeedback error={configConsulta.error} onRetry={configConsulta.reintentar} />}
+    {configConsulta.error && <ApiFeedback error={configConsulta.error} onRetry={configConsulta.recargar} />}
     {producto && <>
       {configConsulta.pending && <Loading>Cargando configuración de productos…</Loading>}
       {contextoConsulta.pending && <Loading>Cargando saldo actual…</Loading>}
-      {contextoConsulta.error && <ApiFeedback error={contextoConsulta.error} onRetry={contextoConsulta.reintentar} />}
+      {contextoConsulta.error && <ApiFeedback error={contextoConsulta.error} onRetry={recargarContexto} />}
       {saldo && <p className="feedback" role="note">
-        Saldo actual: {saldo.cantidad} {saldo.producto.unidad}. Versión: {saldo.version}.
-        {saldo.vendible !== undefined && <> Vendible: {saldo.vendible} {saldo.producto.unidad}.</>}
+        Saldo actual: {saldo.cantidad} {unidadBase}. Versión: {saldo.version}.
+        {saldo.vendible !== undefined && <> Vendible: {saldo.vendible} {unidadBase}.</>}
       </p>}
     </>}
     <TextField id="stock_objetivo" name="stock_objetivo" label="Stock objetivo" inputMode="decimal"
       value={campos.stock_objetivo}
       hint={producto
-        ? `Unidad base: ${producto.unidad}. Es el saldo final, no la cantidad a sumar o restar.`
+        ? `Unidad base: ${unidadBase}. Es el saldo final, no la cantidad a sumar o restar.`
         : 'Selecciona un producto para ver su unidad.'}
       errors={errores.stock_objetivo} onChange={(event) => setCampos({ ...campos, stock_objetivo: event.target.value })} />
-    {producto && config && controlLotes && <ObjetivosLotesAjuste
+    {productoOperativo && config && controlLotes && <ObjetivosLotesAjuste
       filas={filasLotes}
       lotes={lotes}
-      unidad={producto.unidad}
+      unidad={productoOperativo.unidad}
       controlVencimiento={controlVencimiento}
       permitirVencimiento={config.vencimientos}
       errores={errores}
-      resumen={`Objetivo total: ${campos.stock_objetivo.trim() || '—'} ${producto.unidad} base. Los lotes no modificados conservan su saldo.`}
+      resumen={`Objetivo total: ${campos.stock_objetivo.trim() || '—'} ${unidadBase} base. Los lotes no modificados conservan su saldo.`}
       onCambiar={cambiarFila}
       onAgregarNuevo={agregarFila}
       onQuitar={quitarFila}

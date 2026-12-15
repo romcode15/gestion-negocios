@@ -429,6 +429,8 @@ class ConcurrenciaConfirmacionTests(EscenarioConfirmacion, TransactionTestCase):
             return contexto
         with patch.object(confirmacion, "revalidar_contexto_ventas", side_effect=avisar), ThreadPoolExecutor(max_workers=1) as pool:
             with transaction.atomic():
+                # Mismo orden que los servicios F4: producto antes de existencia.
+                Producto.objects.select_for_update(no_key=True).get(pk=self.producto.pk)
                 Existencia.objects.select_for_update().get(producto=self.producto)
                 futuro = pool.submit(self.en_conexion, self.datos())
                 self.assertTrue(autorizado.wait(timeout=12))

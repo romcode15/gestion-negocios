@@ -12,6 +12,8 @@ import type { Existencia, FiltrosExistencias } from '../types'
 
 type Tri = '' | 'true' | 'false'
 
+const ETIQUETA_UNIDAD = { unidad: 'unidad', kg: 'kg', g: 'g', litro: 'litro', ml: 'ml', m: 'm', cm: 'cm', mm: 'mm', m2: 'm²', m3: 'm³' } as const
+
 export function ListaExistencias() {
   const [page, setPage] = useState(1)
   const [busqueda, setBusqueda] = useState('')
@@ -82,8 +84,8 @@ export function ListaExistencias() {
           { key: 'producto', header: 'Producto', render: (e) => e.producto.nombre },
           { key: 'sku', header: 'SKU', render: (e) => e.producto.sku },
           { key: 'categoria', header: 'Categoría', render: (e) => e.producto.categoria_nombre },
-          { key: 'saldo', header: 'Saldo', render: (e) => `${e.cantidad} ${e.producto.unidad}` },
-          { key: 'minimo', header: 'Mínimo', render: (e) => `${e.stock_minimo} ${e.producto.unidad}` },
+          { key: 'saldo', header: 'Saldo', render: (e) => `${e.cantidad} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
+          { key: 'minimo', header: 'Mínimo', render: (e) => `${e.stock_minimo} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
           { key: 'bajo', header: 'Alerta', render: (e) => (e.bajo_minimo ? <strong>Bajo el mínimo</strong> : 'Normal') },
           { key: 'estado', header: 'Estado', render: (e) => (e.producto.activo ? 'Activo' : 'Inactivo') },
         ]}

@@ -6,6 +6,104 @@ La [especificación común](../fase4.md#contrato-técnico-b1--versión-1) fija l
 
 Conservar rutas, permisos mínimos, sesiones/CSRF, errores y huellas F3. F4 separa cantidad operativa de venta y cantidad base, desglosa lotes dentro del movimiento ya vinculado y exige asignación verificada para una devolución histórica sin origen conocido. No cambiar esas reglas en un módulo sin actualizar el contrato compartido.
 
+## Lotes por producto · Issue #128
+
+`GET productos/{producto_id}/lotes/` y `GET productos/{producto_id}/lotes/{lote_id}/` bajo `/api/v1/negocios/{negocio_id}/`. Basta uno de `consultar_existencias`, `registrar_entrada`, `registrar_salida`, `ajustar_inventario` o `transicionar_lotes`.
+
+Salida: `{id,negocio_id,producto_id,codigo,fecha_vencimiento,cantidad,version,estado,vendible}`. Filtros del listado: `search` (código), `estado=vigente|proximo|vencido|sin_fecha`, `con_stock=true|false`, `page`. Páginas de 2, orden por vencimiento (sin fecha al final) e ID. Producto o lote ajeno: 404. No hay alta ni edición directa de lotes.
+
+## Movimientos y ajustes por lote · Issue #129
+
+`POST movimientos/` y `POST ajustes/` conservan su cuerpo F2 y agregan campos opcionales: `presentacion_id` o `unidad_operacion`, `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `factor_esperado` y `lotes` (cantidades siempre en unidad base). El ajuste no acepta presentación, unidad de operación ni factor.
+
+Producto controlado: `version_esperada`, esperados y `lotes` son obligatorios; entrada `{lote_id|codigo+fecha_vencimiento, cantidad}`, salida `{lote_id, cantidad}`, ajuste `{lote_id|codigo+fecha_vencimiento, stock_objetivo}`. Producto básico: omitir `lotes` (lista no vacía: 400). Errores 400 con rutas `lotes.N.campo`; 409 si cambió la versión del saldo, la configuración, la unidad o el factor, o si la clave se reutiliza con otra solicitud.
+
+La respuesta y `GET movimientos/` agregan `presentacion_id`, `presentacion_nombre`, `unidad_operacion`, `cantidad_operacion`, `factor_conversion` y `lotes`. Los movimientos anteriores devuelven los snapshots en `null` y `lotes` vacío.
+## Consultas y opciones para operar y vender · Issue #127
+
+Qué consulta cada acción con su permiso mínimo, sin pedir listados administrativos de otros módulos:
+
+| Acción | Consultas | Permiso |
+|---|---|---|
+| Crear/editar producto | `configuracion/productos/`, `categorias/opciones/`, `marcas/opciones/`, `fabricantes/opciones/`, `categorias/{id}/atributos/opciones/` | `crear_producto` o `editar_producto` |
+| Recibir, retirar o ajustar stock | `productos/opciones/` (búsqueda) y `productos/opciones/{producto_id}/` (datos para operar); `productos/{id}/presentaciones/opciones/` y `productos/{id}/lotes/` | `registrar_entrada`, `registrar_salida` o `ajustar_inventario` |
+| Registrar venta | `ventas/productos/opciones/` y `ventas/productos/{id}/` (stock vendible, presentaciones, código y versión de configuración) | `registrar_venta` |
+
+`GET productos/opciones/{producto_id}/` (nuevo) devuelve `ProductoOperacion`: `{id, negocio_id, sku, nombre, unidad, control_lotes, control_vencimiento, codigo_barras, configuracion_version, unidades_operacion, presentaciones, existencia}`. `unidades_operacion` son las unidades habilitadas de la misma dimensión que la base; `presentaciones` son las activas `{id, nombre, factor, codigo_barras}` (vacía con la capacidad apagada); `existencia` es `{cantidad, vendible, no_vendible, version}`, con `cantidad` física y `vendible` sin lotes vencidos. No incluye precios, atributos ni archivos. Producto o categoría inactivos, o de otro negocio → 404. Es informativo: el servicio de movimientos vuelve a validar todo y no se reserva stock.
+
+Búsqueda: `search` de `productos/` y `productos/opciones/` acepta texto parcial de nombre/SKU o el código de barras exacto del producto o de una presentación activa, solo del negocio de la ruta (los códigos homónimos de otro negocio no aparecen). Se combina con los filtros F2/F4 (`categoria_id`, `activo`, `marca_id`, `fabricante_id`, `control_lotes`, `control_vencimiento`, `codigo_barras`); el orden es por `id` y la paginación no repite filas. `existencias/` conserva sus filtros F2: los de catálogo F4 se rechazan con 400.
+
+Consultas acotadas: serializar todo el catálogo de un negocio del seeder (más de 50 productos) usa como máximo 6 consultas en productos, opciones de inventario, opciones de venta y presentaciones; `productos/opciones/{id}/` usa 6. Pruebas: `api/catalogo/productos/tests/test_consultas_b8.py`.
+
+## Imágenes y documentos privados · Issue #126
+
+Rutas bajo `/api/v1/negocios/{negocio_id}/productos/{producto_id}/archivos/`:
+
+| Ruta | Métodos | Permisos |
+|---|---|---|
+| `archivos/` | GET, POST (multipart) | GET `listar_productos` o `editar_producto`; POST `editar_producto` + capacidad `imagenes` o `documentos` |
+| `archivos/{archivo_id}/` | GET, PATCH | PATCH `editar_producto`, solo `activo` (baja lógica o reactivación) |
+| `archivos/{archivo_id}/contenido/` | GET | `listar_productos` o `editar_producto`; un archivo dado de baja solo con `editar_producto` |
+
+`ArchivoProducto`: `{id, negocio_id, producto_id, nombre_original, tipo, mime, tamano, sha256, activo, creado_en}`. Nunca expone la ruta interna ni una URL. Filtros del listado: `search`, `activo`, `page`.
+
+Reglas:
+
+- Imagen JPEG/PNG/WebP hasta 5 MiB; documento PDF hasta 10 MiB. Se comprueba el contenido real (firma, decodificación completa de la imagen, PDF legible, sin cifrado, JavaScript, acciones automáticas ni adjuntos). SVG/HTML, archivo vacío, extensión o MIME declarados que no coinciden y nombres con rutas → 400. Un cuerpo de más de ~10 MiB se rechaza por su longitud antes de leerlo.
+- Máximo 5 archivos activos por tipo y producto. Reactivar respeta el cupo y la capacidad; descargar no depende de la capacidad.
+- `clave_operacion` (UUID) hace la carga idempotente: repetir la misma carga (actor, producto, tipo, nombre y contenido) devuelve el registro original con 201 sin duplicar; la misma clave con otra carga → 409.
+- Descarga como adjunto con el `Content-Type` validado, `X-Content-Type-Options: nosniff` y `Cache-Control: private, no-store`. Para vista previa en React: `fetch` con la sesión, `response.blob()` y `URL.createObjectURL` (revocarla al desmontar).
+- Almacenamiento privado (`DJANGO_PRIVATE_MEDIA_ROOT`, por defecto `backend/private_media/`, excluido de Git): staging en `staging/`, contenidos con clave aleatoria en `objetos/{negocio_id}/`. Si la base falla después de mover el contenido, se borra solo cuando una conexión nueva confirma que nadie lo referencia; si el commit es incierto se conserva para la limpieza.
+- Limpieza de huérfanos: `python manage.py limpiar_archivos_privados` solo inspecciona; `--confirmar` elimina archivos sin registro con más de 24 horas, únicamente dentro de `staging/` y `objetos/`, sin seguir enlaces.
+- Dependencias nuevas en `requirements.txt`: `pillow` (decodificar imágenes) y `pypdf` (inspeccionar PDF). Después de actualizar `dev`: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+
+### Guía de carga multipart
+
+El cliente JSON global no cambia: la carga usa `FormData` y el navegador fija el `Content-Type` con su `boundary` (no establecerlo a mano). Enviar la cookie de sesión y el encabezado `X-CSRFToken`.
+
+```js
+const datos = new FormData();
+datos.append("archivo", archivoSeleccionado);          // File del <input type="file">
+datos.append("tipo", "imagen");                       // o "documento"
+datos.append("clave_operacion", crypto.randomUUID()); // reutilizarla si se reintenta la misma carga
+await fetch(`/api/v1/negocios/${negocioId}/productos/${productoId}/archivos/`, {
+  method: "POST", body: datos, credentials: "include", headers: { "X-CSRFToken": csrf },
+});
+```
+
+En Swagger, el POST muestra un selector de archivo y los campos `tipo` y `clave_operacion`; la descarga del contenido ofrece el enlace para guardar el binario.
+
+## Transición a lotes y vencimientos · Issue #130
+
+`POST productos/{producto_id}/transicion-lotes/` (permiso `transicionar_lotes`) distribuye el saldo existente entre lotes sin aumentar el total: cuerpo con `version_esperada`, `configuracion_version_esperada`, `unidad_esperada`, `clave_operacion`, `motivo`, `control_vencimiento` y `lotes` (`{codigo,fecha_vencimiento,cantidad}`, suma igual a la existencia; `[]` si es cero). 201 con `{id,negocio_id,producto_id,usuario,motivo,clave_operacion,cantidad,version_anterior,version_posterior,control_vencimiento,lotes,creado_en}`, también al repetir la misma solicitud. 409 por versión, configuración o unidad distinta, clave incompatible o producto ya transicionado. `GET` de la misma ruta (`transicionar_lotes` o `consultar_existencias`): 200 o 404 si no existe.
+
+`GET vencimientos/` (permiso `consultar_existencias`): lotes próximos y vencidos con saldo, del más urgente al menos; filtros `estado`, `producto_id`, `search`, `con_stock=false` y `page`. Usa el corte diario de `America/Guayaquil` y el umbral del negocio; `cantidad` es física y `vendible` descuenta lo vencido. `GET existencias/` y su detalle agregan `control_lotes`, `vendible` y `no_vendible`.
+
+## Productos con atributos, presentaciones y códigos · Issue #125
+
+Rutas nuevas bajo `/api/v1/negocios/{negocio_id}/` (todas con CSRF en escrituras y el envoltorio común de errores):
+
+| Ruta | Métodos | Permisos |
+|---|---|---|
+| `categorias/{categoria_id}/atributos/` | GET, POST | GET `listar_categorias` o `editar_categoria`; POST `editar_categoria` + capacidad `atributos` |
+| `categorias/{categoria_id}/atributos/opciones/` | GET | `crear_producto`, `editar_producto` o `editar_categoria`; vacía si la capacidad está apagada |
+| `categorias/{categoria_id}/atributos/{atributo_id}/` | GET, PATCH | PATCH `editar_categoria`; código/tipo con valores → 409 |
+| `productos/{producto_id}/presentaciones/` | GET, POST | GET `listar_productos` o `editar_producto`; POST `editar_producto` + capacidad `presentaciones` |
+| `productos/{producto_id}/presentaciones/opciones/` | GET | `crear_producto`, `editar_producto`, `registrar_entrada`, `registrar_salida`, `ajustar_inventario` o `registrar_venta` |
+| `productos/{producto_id}/presentaciones/{presentacion_id}/` | GET, PATCH | PATCH `editar_producto`; factor usado → 409 |
+
+Producto (compatible con Fase 2): un alta básica sigue enviando solo `categoria_id`, `sku`, `nombre`, `unidad`, `precio_venta` (y opcionales de F2). Campos opcionales nuevos: `marca_id`, `fabricante_id`, `codigo_barras`, `atributos` (`[{atributo_id, valor}]`) y, solo al crear, `control_lotes`/`control_vencimiento`. La salida agrega `marca_*`, `fabricante_*`, controles, `codigo_barras`, `atributos`, `atributos_archivados` y `atributos_faltantes`; filtros nuevos `marca_id`, `fabricante_id`, `control_lotes`, `control_vencimiento` y `codigo_barras` (exacto, también de presentaciones). La lista usa 4 consultas fijas.
+
+Reglas principales:
+
+- Decimales siempre como cadena: factor 18/6 > 0, precios 12/2, atributo decimal 18/6 (admite negativos). Se rechaza precisión excesiva, números JSON y exponentes.
+- Códigos de barras: texto de 1–100 que conserva ceros iniciales, único por negocio entre productos y presentaciones. `null` archiva la reserva; una reserva archivada nunca se reasigna a otro artículo.
+- Atributos sin pérdida silenciosa: `valor: null` archiva; cambiar de categoría con valores activos exige `archivar_atributos_anteriores: true`; un obligatorio nuevo no invalida productos existentes y aparece en `atributos_faltantes`; desactivar una definición conserva sus valores.
+- Unidad base: se rechaza cambiarla con movimientos o ventas, y debe estar habilitada en la configuración. Las presentaciones conservan su factor después de usarse.
+- Orden de bloqueo: configuración (compartido) → producto (`FOR NO KEY UPDATE`) → existencia → categoría/presentación. Toda validación fallida revierte la transacción completa.
+
+Servicios para B10/B3 (sin autorizar ni bloquear; los llama un servicio ya autorizado): `catalogo.consultas.resolver_operacion(producto, cantidad, configuracion=..., presentacion_id=None, unidad_operacion=None)` devuelve `cantidad_base`, `factor`, `presentacion` y `unidad_operacion` reutilizando `convertir_a_base`; `catalogo.consultas.buscar_por_codigo(negocio_id, codigo)` devuelve la reserva activa. `catalogo.codigos.asignar_codigo` centraliza las reservas.
+
 ## Ventas e integración backend · Issue #88
 
 Las siete operaciones de fase 3 están implementadas. Prefijo

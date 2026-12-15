@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { SelectField } from '../../../components/ui/SelectField'
 import { TextField } from '../../../components/ui/TextField'
-import type { LoteSaldo } from '../../productos/types'
+import type { LoteSaldo } from '../../existencias/lotes'
 
 type Errores = Record<string, string[]>
 

@@ -29,5 +29,6 @@ def venta_con_detalle(contexto):
     return (
         Venta.objects.filter(negocio_id=contexto.negocio.pk)
         .select_related("vendedor", "anulacion__usuario")
-        .prefetch_related(Prefetch("detalles", queryset=DetalleVenta.objects.order_by("id")))
+        .prefetch_related(Prefetch("detalles", queryset=DetalleVenta.objects.select_related("producto").prefetch_related(
+            "vinculos_movimientos__movimiento__asignaciones_lote").order_by("id")))
     )

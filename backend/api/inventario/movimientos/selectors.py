@@ -8,7 +8,7 @@ def movimientos_del_negocio(
 ):
     queryset = MovimientoInventario.objects.filter(
         negocio_id=contexto.negocio.pk,
-    ).select_related("producto", "usuario")
+    ).select_related("producto", "usuario").prefetch_related("asignaciones_lote")
     if producto_id is not None:
         queryset = queryset.filter(producto_id=producto_id)
     if tipo is not None:

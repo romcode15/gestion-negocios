@@ -13,5 +13,6 @@ def movimientos_de_venta(contexto, venta_id):
             detalle__venta__negocio_id=contexto.negocio.pk,
         )
         .select_related("movimiento__producto", "movimiento__usuario")
+        .prefetch_related("movimiento__asignaciones_lote")
         .order_by("movimiento__creado_en", "movimiento_id")
     )

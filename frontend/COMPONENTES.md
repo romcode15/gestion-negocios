@@ -1,5 +1,156 @@
 # Componentes y estilos compartidos
 
+## Formularios configurables · Fase 4 / #133
+
+Base: #132 integrado en `dev` en `a9645e4` mediante PR #157. Los componentes
+se importan de `src/components/formularios`; usan los tipos de sus features
+y no importan APIs de catálogo/inventario ni ejecutan consultas administrativas.
+No se migran ni duplican los modales de módulos de otros autores.
+
+### Inventario reutilizado
+
+| Necesidad | Base existente y decisión |
+|---|---|
+| Diálogo, teclado y confirmación | `Modal`/`FormModal`: un formulario, portal, foco atrapado/restaurado, Escape/fondo y bloqueo busy. Confirmar con su acción explícita; no anidar otro modal. |
+| Campos y errores accesibles | `TextField`/`SelectField`: etiqueta, ID, `aria-invalid`, `aria-describedby`, mensajes por campo. `TextField` publica el ref nativo de React 19. |
+| Carga, vacío y errores generales | `Loading`, `EmptyState`, `ApiFeedback`, sin nuevos componentes equivalentes. |
+| Cancelación y tenant | `useConsultaContexto`, `SessionStore.enContexto` y revisión de sesión existentes. |
+| Selección paginada | `SelectorOpciones` generaliza la carga cancelable de selectores existentes, recorre páginas internamente y usa un select nativo. No migra los selectores de fases anteriores ni agrega paginadores en formularios. |
+| Precisión y archivos | Utilidades decimales y `crearArchivoTemporal` de #132; sin float, FEFO o URL pública. |
+
+`FormModal` agrega props opcionales `error?: ApiError | null` y
+`submitDisabled?: boolean`. Muestra `ApiFeedback` y enfoca el primer control
+inválido al terminar un envío fallido. Sin estas props conserva el contrato
+anterior. `pending` bloquea envío, cancelación, cierre, Escape y fondo.
+
+### Contratos de los componentes
+
+| Componente | Datos/acciones y comportamiento |
+|---|---|
+| `FormularioConfigurable<T,R>` | Props de `FormModal`, `crearValores():T`, `validar?(T): errores`, `guardar(T,{negocioId,signal}):Promise<R>`, `onGuardado(R)`, `permitido?`, `identidad?`. Children recibe `{valores,cambiar,errores,pending}`. Bloqueo síncrono, errores preservando datos, éxito solo tras respuesta válida y descarte por contexto. |
+| `SeccionOpcional` | `configuracion`, `capacidad`, `permitido`, `title`, `children`. Una capacidad apagada o permiso ausente desmonta la sección. No concede permisos ni consulta datos. |
+| `CamposAtributos` | `definiciones`, `value:ValorAtributoSolicitud[]`, `onChange`, `errors?`, `disabled?`, `name?`. Texto, decimal string, selección y booleano con ausencia/Sí/No. Conserva `false` y `"0"`; vacío opcional se omite. Opciones archivadas solo se conservan si ya estaban seleccionadas. |
+| `SelectorOpciones<T>` | `label,name,value,onChange,cargar,texto,permitido`; opcionales `errors,disabled,required,seleccionActual,dependencia`. `cargar({negocioId,page,search,signal})` devuelve `Pagina<T>`. Lee todas las páginas, busca hasta 150 caracteres, detecta paginación sin avance, muestra carga/vacío/error y permite reintento manual de lectura. |
+| `SelectorCantidad` | `unidadBase,unidades,presentaciones,value,onChange`; `errors?,disabled?,equivalenteBase?`. Selección discriminada por unidad o presentación. Captura cantidad como string, muestra el equivalente recibido; no consulta precios, calcula conversión de stock ni asigna FEFO. |
+| `CodigoBarrasField` | `value:string,onChange,errors?,disabled?`. Campo texto de hasta 100 caracteres, sin convertir a número ni eliminar ceros iniciales. |
+| `ArchivosProducto` | `productoId,archivos,archivo,onArchivo,tipo,onTipo,tiposHabilitados,puedeSubir`; `descargar?(archivo,contexto):Promise<Blob>`, `errors?,disabled?`. Captura File para el formulario, no lo carga automáticamente. Descarga/preview privados mediante acción inyectada; solo muestra metadatos del producto/negocio actual. |
+| `DistribucionLotes` | `productoId,lotes,value:FilaLote[],onChange,unidad`; `modo?:cantidad|stock_objetivo`, `permitirNuevos?,requiereFecha?,errors?,name?,disabled?`. Identidad existente o código/fecha explícitos, hasta 100 filas, selección sin repetir, importes en unidad base y suma exacta. No decide disponibilidad, vencimiento ni FEFO. |
+
+`FilaLote` tiene `{lote_id,cantidad}` o `{codigo,fecha_vencimiento,cantidad}`.
+En modo objetivo, `cantidad` representa el texto del objetivo de esa fila:
+el módulo lo convierte a `stock_objetivo` en su solicitud tipada. La suma de
+objetivos editados no afirma ser el saldo total: los lotes no editados conservan
+sus saldos. No enviar distribuciones manuales desde el carrito de ventas.
+
+`camposOpcionalesProducto(configuracion,permitido,valores)` construye los
+extras de un alta sin reenviar valores ocultos. Omite capacidades apagadas
+en lugar de enviar null. Para PATCH usar su tipo propio: no reenviar controles
+de lotes de alta; su activación posterior corresponde a transición.
+
+### Composición e integración de páginas
+
+El formulario necesita `SessionProvider`. Una revisión de sesión/negocio,
+cambio de `identidad`, cierre o pérdida de `permitido` desmonta el contenido,
+cancela solicitudes y descarta sus valores, archivos, errores y selecciones.
+`crearValores` debe construir un borrador nuevo, con archivos/lotes vacíos y
+datos del contexto actual. Usar `identidad` para producto/categoría cuando
+también requieran reiniciar el borrador. No conservar ese estado fuera del
+formulario ni reutilizar referencias mutables de otro negocio.
+
+```tsx
+import { useCallback } from 'react'
+import {
+  FormularioConfigurable, SeccionOpcional, CodigoBarrasField, SelectorOpciones,
+} from './components/formularios'
+import type { ConsultaOpciones } from './components/formularios'
+import { TextField } from './components/ui/TextField'
+import { listarMarcasOpciones } from './features/marcas/api'
+
+// Dentro de la página; reglas y permisos proceden de API/sesión actuales.
+const cargarMarcas = useCallback(
+  ({ negocioId, page, search, signal }: ConsultaOpciones) =>
+    listarMarcasOpciones(negocioId, { page, search, signal }), [],
+)
+
+<FormularioConfigurable
+  open={abierto} permitido={puedeGuardar} identidad={productoId ?? 'nuevo'}
+  title="Producto" actionText="Guardar" onClose={cerrar}
+  crearValores={() => ({ nombre: '', codigo: '', marca_id: null as number | null })}
+  validar={(v) => v.nombre.trim() ? {} : { nombre: ['Escribe el nombre.'] }}
+  guardar={guardarDesdeModulo} onGuardado={actualizarListado}
+>
+  {({ valores: v, cambiar, errores }) => <>
+    <TextField label="Nombre" value={v.nombre} errors={errores.nombre}
+      onChange={(e) => cambiar({ ...v, nombre: e.target.value })} />
+    <SeccionOpcional configuracion={reglas} capacidad="marcas"
+      permitido={puedeGuardar} title="Marca">
+      <SelectorOpciones permitido={puedeGuardar} label="Marca" name="marca_id"
+        value={v.marca_id} cargar={cargarMarcas} texto={(m) => m.nombre}
+        onChange={(marca_id) => cambiar({ ...v, marca_id })} />
+    </SeccionOpcional>
+    <SeccionOpcional configuracion={reglas} capacidad="codigos_barras"
+      permitido={puedeGuardar} title="Código">
+      <CodigoBarrasField value={v.codigo} errors={errores.codigo_barras}
+        onChange={(codigo) => cambiar({ ...v, codigo })} />
+    </SeccionOpcional>
+  </>}
+</FormularioConfigurable>
+```
+
+`guardarDesdeModulo` construye la solicitud exacta y usa la función de su
+feature; no un fetch propio. Reutilizar callbacks estables para los cargadores.
+Los datos opcionales ocultos se omiten del payload. Definiciones, presentaciones,
+lotes, archivos y opciones deben proceder de la API; recorrer las páginas
+necesarias antes de pasar sus arrays a los controles, no limitarse a la primera.
+Limpiar atributos
+al cambiar categoría según las reglas de archivo acordadas con el backend.
+La discrepancia B1/API sobre `valor:null` sigue documentada en [API.md](API.md#diferencias-detectadas-entre-especificación-b1-y-api-integrada);
+esta base de controles no modifica ese contrato ni implementa su escritura.
+
+El bloqueo síncrono lo mantiene `FormularioConfigurable` antes de esperar
+React o la red. Un consumidor que use `FormModal` directamente sigue siendo
+responsable de su ref de bloqueo y pending. Ninguno reenvía POST/PATCH
+automáticamente. El módulo conserva UUID/payload por operación incierta con
+los helpers de #132; `guardar` rechaza el error y `onGuardado` actualiza la
+página únicamente después de una respuesta del contexto actual.
+
+Los archivos seleccionados se descartan al cambiar tipo, perder la capacidad
+de carga o cambiar contexto. Una capacidad apagada no elimina el histórico
+autorizado. `descargar` recibe IDs de la API y signal, no una URL pública;
+Blob/ObjectURL se revocan al reemplazar, cambiar producto/negocio o desmontar.
+El servidor valida contenido, tamaño, pertenencia y permiso definitivo. No
+convertir PDF en HTML ni persistir archivos o credenciales en almacenamiento.
+
+### Verificación de #133
+
+`npm.cmd run test:formularios-configurables` forma parte de `npm.cmd test`.
+Comprueba composición básica/avanzada, controles etiquetados, errores/foco,
+valores false/0, ceros iniciales, selección completa, suma decimal, busy/envío
+único, descarte de respuestas tardías, reset tenant, permisos y ObjectURL.
+Las pruebas existentes de `Modal` conservan Tab/Shift+Tab, Escape, restauración
+de foco, scroll, StrictMode, un formulario y cancelación.
+
+`tests/verificar-formularios-http.mjs`, llamado por el verificador integral,
+compone estos mismos controles con acciones/opciones reales. Usa las cuentas
+temporales `integracion_admin` y `ventas_registro_http`, dos negocios creados
+por API y el archivo ficticio del escenario #132; no fija IDs ni publica claves.
+Verifica guardado único, archivo privado, capacidad apagada y cambio de negocio;
+el actor solo registrar usa opciones de ventas sin consultar archivos/categorías
+administrativos ni abrir el formulario de edición.
+
+Comandos: lint/build/test desde frontend; desde backend,
+`.\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo`
+y `node tools/verificar_swagger.mjs`. El recorrido DOM no constituye revisión
+visual; no se implementan las pantallas de #134/#136–#143 en esta base.
+
+Resultados de esta entrega: `npm.cmd run lint`, `npm.cmd run build` y
+`npm.cmd test` aprobados, incluidas las pruebas DOM propias; regresiones
+de Modal/FormModal aprobadas; integración HTTP de los componentes compartidos
+aprobada. Suite backend: 717 pruebas sin fallos, una omitida por restricción de
+enlaces simbólicos en Windows. Seeder conciliado: 214 productos, 49 ventas,
+13 anuladas y 80 lotes; v1 preservado y replay sin escrituras. Swagger aprobado.
+La implementación permanece en su rama hasta revisión e integración en dev.
+
 ## Composición de ventas · F1 de fase 3 (#89)
 
 `NuevaVentaPage` compone `SelectorProductosVenta`, `CarritoVenta` y
@@ -62,7 +213,7 @@ congelado ante retry manual equivalente, incluido reordenamiento de líneas;
 el snapshot original mantiene sus índices para errores. Una entrada diferente
 genera otra clave. Mantener una instancia por formulario/contexto (y por venta
 en anulación), sin POST automático desde efectos. Firmas, ejemplo y pruebas:
-[API.md](API.md#fase-3--contratos-y-simulación-de-ventas-90).
+[API.md](API.md#ventas).
 
 Contratos importables en `features/ventas/components/shared/contracts.ts`:
 
@@ -313,7 +464,7 @@ escritura que Django ya confirmó.
 Comprobación automatizada del 23/11/2026: `npm.cmd run lint`,
 `npm.cmd run build`, `npm.cmd test` y el flujo HTTP real desde
 `tools/verificar_postgres.py --integracion-frontend`, correctos.
-Preparación y casos reproducibles: [API.md](API.md#f3--integración-http-real-57).
+Preparación y casos reproducibles: [API.md](API.md#verificación-reproducible).
 
 Revisión visual en navegador: **completada por Romel**, según su confirmación
 del 23/11/2026 y el cierre del [issue #78](https://github.com/romcode15/gestion-negocios/issues/78).

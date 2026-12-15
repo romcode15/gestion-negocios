@@ -68,7 +68,8 @@ class RegistrarMovimientoTests(TestCase):
             ("producto_id", {"producto_id": True}), ("producto_id", {"producto_id": -1}),
             ("clave_operacion", {"clave_operacion": "123"}), ("clave_operacion", {"clave_operacion": 123}),
             ("motivo", {"motivo": "   "}), ("motivo", {"motivo": "a" * 256}), ("motivo", {"motivo": "a\x00b"}),
-            ("stock_objetivo", {"stock_objetivo": "1"}), ("version_esperada", {"version_esperada": 0}),
+            ("stock_objetivo", {"stock_objetivo": "1"}), ("version_esperada", {"version_esperada": -1}),
+            ("version_esperada", {"version_esperada": True}),
         ):
             with self.subTest(cambios=cambios), self.assertRaises(ValidationError) as error:
                 self.registrar(**cambios)

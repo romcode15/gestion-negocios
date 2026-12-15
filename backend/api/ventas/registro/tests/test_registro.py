@@ -15,8 +15,9 @@ from tests.support.fase3 import crear_producto_venta_prueba
 from ventas.models import DetalleVenta, Venta, VinculoMovimientoVenta
 
 CAMPOS_VENTA = {"id", "negocio_id", "estado", "total", "vendedor", "creado_en", "clave_operacion",
-                "observaciones", "detalles", "anulacion"}
-CAMPOS_DETALLE = {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal"}
+                "observaciones", "detalles", "anulacion", "requiere_asignacion_historica"}
+CAMPOS_DETALLE = {"id", "producto_id", "sku", "nombre", "unidad", "cantidad", "precio_unitario", "subtotal",
+                  "cantidad_base", "factor_conversion", "presentacion_id", "presentacion_nombre", "origen_stock", "lotes"}
 
 
 def ventas_url(negocio_id):
@@ -115,6 +116,8 @@ class RegistroExitosoTests(BaseRegistro):
         self.assertEqual(detalles["QUESO-KG"], {
             "id": detalles["QUESO-KG"]["id"], "producto_id": self.queso.pk, "sku": "QUESO-KG", "nombre": "Queso",
             "unidad": "kg", "cantidad": "1.250", "precio_unitario": "7.90", "subtotal": "9.88",
+            "cantidad_base": "1.250", "factor_conversion": "1.000000", "presentacion_id": None,
+            "presentacion_nombre": None, "origen_stock": "sin_lotes", "lotes": [],
         })
         self.assertEqual((detalles["AGUA-1"]["cantidad"], detalles["AGUA-1"]["subtotal"]), ("3.000", "1.50"))
         existencia.refresh_from_db()
@@ -321,10 +324,10 @@ class DocumentacionRegistroTests(TestCase):
                          "#/components/schemas/VentaDetalle")
         componentes = schema["components"]["schemas"]
         entrada = componentes[operacion["requestBody"]["content"]["application/json"]["schema"]["$ref"].split("/")[-1]]
-        self.assertEqual(set(entrada["properties"]), {"clave_operacion", "observaciones", "detalles"})
+        self.assertEqual(set(entrada["properties"]), {"clave_operacion", "observaciones", "detalles", "configuracion_version_esperada"})
         self.assertEqual(set(entrada["required"]), {"clave_operacion", "detalles"})
         linea = componentes[entrada["properties"]["detalles"]["items"]["$ref"].split("/")[-1]]
-        self.assertEqual(set(linea["properties"]), {"producto_id", "cantidad", "precio_unitario_esperado"})
+        self.assertEqual(set(linea["properties"]), {"producto_id", "cantidad", "precio_unitario_esperado", "presentacion_id", "unidad_esperada", "factor_esperado"})
         self.assertEqual((linea["properties"]["cantidad"]["type"], linea["properties"]["precio_unitario_esperado"]["type"]),
                          ("string", "string"))
         self.assertNotIn("huella_solicitud", json.dumps(componentes["VentaDetalle"]))

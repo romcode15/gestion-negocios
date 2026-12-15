@@ -18,7 +18,12 @@ Cada dependencia debe estar integrada y comprobada en `dev`. Actualizar la rama 
 
 ## Base HTTP y tipos · Henry
 
-En #132 retirar la selección mock/HTTP de ejecución, sus credenciales y reinicio de datos simulados; HTTP pasa a ser la única fuente operativa. Mientras esa tarea no esté integrada, el modo HTTP F3 actual sigue disponible con `VITE_API_MODE=http`. No afirmar que se retiró el simulador por publicar este contrato.
+La implementación de #132 usa HTTP como única fuente operativa, sin selector,
+credenciales ficticias o reinicio de datos en la aplicación. Los dobles están
+en `tests/doubles/`, con inyección exclusiva de pruebas. Las funciones, imports,
+firmas y límites actuales están en [API.md](API.md). Este cambio requiere su PR
+e integración en dev antes de iniciar #133; publicar tipos no completa los
+módulos visuales posteriores.
 
 Conservar las funciones de features, cookie de sesión, obtención/rotación CSRF, ApiException, AbortSignal y paginación. Para multipart enviar FormData, sin fijar Content-Type; el navegador define el boundary. Descarga protegida mediante fetch autenticado, comprobar estado y generar ObjectURL temporal para preview/adjunto. Revocar al reemplazar, cerrar modal, cambiar negocio o desmontar. No guardar cookies, hashes o URLs públicas en tipos del producto.
 
@@ -26,7 +31,22 @@ Tipos nuevos: ConfiguracionProductos, UnidadDisponible, Marca, Fabricante, Defin
 
 La lista de opciones sigue paginada, con dos elementos. Los selectores deben recorrer/cargar páginas, no asumir que dos resultados son todo el catálogo. Las definiciones de atributos y las opciones necesarias para validar un formulario se cargan completas, con límite del contrato y cancelación. Un listado administrativo requiere su permiso; los selectores usan rutas de opciones operativas.
 
+Para inventario, B8 (#127) publica `GET productos/opciones/{producto_id}/` con
+`registrar_entrada|registrar_salida|ajustar_inventario`. Henry debe tipar su
+`ProductoOperacion` y su función en #132: política de lotes, configuración,
+unidades compatibles, presentaciones y existencia física/vendible/versionada;
+sin precios ni permiso de listado. Usarla al seleccionar producto y antes de
+preparar la escritura. Está incluida en el [contrato común](../fase4.md#lotes-disponibilidad-y-transición)
+y en el recorrido HTTP del cierre #123. Para ventas, usar las opciones propias
+de `ventas/productos/`; para crear/editar, las de catálogo de cada campo.
+
 ## Componentes y modales · Henry
+
+La base de #133 está en `components/formularios/`, sobre `FormModal` y los
+controles existentes. Props, ejemplos, límites e inventario reutilizado:
+[COMPONENTES.md](COMPONENTES.md#formularios-configurables--fase-4--133).
+Esta entrega requiere revisión/integración en dev antes de sus consumidores;
+no sustituye las pantallas de configuración, producto, inventario o venta.
 
 Ampliar `src/components/ui/FormModal.tsx`, controles y feedback existentes. Los componentes de dominio reciben datos/acciones tipadas; no conceden permisos ni calculan FEFO. Mantener etiquetas, foco inicial/restauración, Escape y bloqueo durante envío; mostrar error por campo y resumen accesible cuando corresponda.
 
@@ -43,6 +63,12 @@ Ampliar `src/components/ui/FormModal.tsx`, controles y feedback existentes. Los 
 Para importes de una confirmación, mostrar el resultado del servidor. Si se muestra una estimación de carrito antes de confirmar, usar una utilidad decimal exacta compartida y rotularla como estimación; no `parseFloat` para decidir el payload o éxito. En cualquier caso Django verifica cantidad base, factor y dinero.
 
 ## Configuración · Henry
+
+La pantalla de #134 está en `features/configuracion/` y se abre en
+`/negocio/configuracion` con `consultar_configuracion_productos` o
+`editar_configuracion_productos`. Detalle de archivos, consumidores y
+navegación: [ESTRUCTURA.md](ESTRUCTURA.md#configuración-de-productos--fase-4--134).
+Requiere revisión/integración en dev antes de #137.
 
 Una pantalla por negocio: unidades disponibles y nueve capacidades. Sin perfiles iniciales ni nombres de negocios como condición de código. Estado inicial de la API, edición con `version_esperada` y mensajes claros para dependencias/desactivación protegida. Ante 409 recargar para revisar, sin sobrescribir automáticamente la decisión de otro usuario.
 

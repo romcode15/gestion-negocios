@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/vite.mjs'
 import React, { act } from 'react'
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost:5173/' })
 const originals = new Map()

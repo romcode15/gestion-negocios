@@ -8,6 +8,7 @@ import { ProductosPage } from '../../features/productos/pages'
 import { ExistenciasPage } from '../../features/existencias/pages'
 import { MovimientosPage } from '../../features/movimientos/pages'
 import { NuevaVentaPage, VentasPage } from '../../features/ventas/pages'
+import { ConfiguracionPage } from '../../features/configuracion/pages'
 export const modules: EntradaModulo[] = [
   { id: 'nueva-venta', label: 'Nueva venta', path: '/negocio/nueva-venta', Page: NuevaVentaPage, ambito: 'negocio', permiso: 'registrar_venta' },
   { id: 'ventas', label: 'Ventas', path: '/negocio/ventas', Page: VentasPage, ambito: 'negocio', permiso: 'listar_ventas',
@@ -19,6 +20,10 @@ export const modules: EntradaModulo[] = [
   { id: 'existencias', label: 'Existencias', path: '/negocio/existencias', Page: ExistenciasPage, ambito: 'negocio', permiso: 'consultar_existencias' },
   { id: 'movimientos', label: 'Movimientos', path: '/negocio/movimientos', Page: MovimientosPage, ambito: 'negocio', permiso: 'listar_movimientos',
     permisosAlternativos: ['listar_movimientos', 'registrar_entrada', 'registrar_salida', 'ajustar_inventario'] },
+  // Pantalla por negocio. Otros módulos leen la configuración con su propio
+  // permiso operativo mediante useConfiguracionProductos(), sin esta entrada.
+  { id: 'configuracion', label: 'Configuración', path: '/negocio/configuracion', Page: ConfiguracionPage, ambito: 'negocio', permiso: 'consultar_configuracion_productos',
+    permisosAlternativos: ['consultar_configuracion_productos', 'editar_configuracion_productos'] },
   { id: 'auth', label: 'Acceso', path: '/', Page: AuthPage, ambito: 'publico', permiso: '' },
   { id: 'negocios', label: 'Plataforma', path: '/plataforma', Page: NegociosPage, ambito: 'plataforma', permiso: 'listar_negocios',
     permisosAlternativos: ['listar_negocios', 'crear_negocio', 'listar_usuarios', 'crear_usuario'] },

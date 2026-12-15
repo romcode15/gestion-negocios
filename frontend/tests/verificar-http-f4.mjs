@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', define: { 'import.meta.env.VITE_API_MODE': JSON.stringify('http') } })
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 const originalFetch = globalThis.fetch
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
 Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'csrftoken=actual' } })
 try {
   const load = (module) => server.ssrLoadModule('/src/features/' + module + '/api.ts')
   const p = await load('productos'), m = await load('movimientos')
+  const config = await load('configuracion'), stock = await load('existencias')
   const calls = []
   let queue = []
   globalThis.fetch = async (url, options) => {
@@ -60,9 +61,9 @@ try {
     clave_operacion: crypto.randomUUID(),
   }
   const cases = [
-    [() => p.obtenerConfiguracionProductos(1, options), 'GET', '/configuracion/productos/'],
-    [() => p.listarPresentacionesOpciones(1, 2, { search: 'Caja 12', ...options }), 'GET', '/productos/2/presentaciones/opciones/', undefined, { page: '1', search: 'Caja 12' }],
-    [() => p.listarLotes(1, 2, { estado: 'vigente', con_stock: true, ...options }), 'GET', '/productos/2/lotes/', undefined, { page: '1', estado: 'vigente', con_stock: 'true' }],
+    [() => config.obtenerConfiguracionProductos(1, options), 'GET', '/configuracion/productos/'],
+    [() => p.obtenerProductoOperacion(1, 2, options), 'GET', '/productos/opciones/2/'],
+    [() => stock.listarLotes(1, 2, { estado: 'vigente', con_stock: true, ...options }), 'GET', '/productos/2/lotes/', undefined, { page: '1', estado: 'vigente', con_stock: 'true' }],
     [() => m.registrarMovimiento(1, entrada, options), 'POST', '/movimientos/', entrada],
     [() => m.registrarMovimiento(1, salida, options), 'POST', '/movimientos/', salida],
     [() => m.registrarAjuste(1, ajuste, options), 'POST', '/ajustes/', ajuste],
@@ -99,7 +100,7 @@ try {
   queue = [response(201, { id: 9, cantidad: '-2.000' })]
   assert.equal((await m.registrarAjuste(1, ajuste)).cantidad, '-2.000')
   assert.deepEqual(JSON.parse(calls.at(-1).body), ajuste, 'El reenvío manual conserva la clave y los objetivos.')
-  console.log('OK HTTP F4: configuración, presentaciones, lotes por producto y payloads de entrada/salida/ajuste con conflictos y CSRF.')
+  console.log('OK HTTP F4: configuración, contexto operativo, lotes y payloads de entrada/salida/ajuste con conflictos y CSRF.')
 } finally {
   globalThis.fetch = originalFetch
   if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor)

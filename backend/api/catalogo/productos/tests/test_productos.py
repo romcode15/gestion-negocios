@@ -22,7 +22,9 @@ from tests.support.factories import crear_contexto_negocio, crear_dos_negocios
 from tests.support.fase2 import crear_movimiento_prueba, crear_producto_prueba
 
 CAMPOS = {"id", "negocio_id", "categoria_id", "categoria_nombre", "sku", "nombre", "descripcion",
-          "unidad", "precio_venta", "stock_minimo", "activo"}
+          "unidad", "precio_venta", "stock_minimo", "activo", "marca_id", "marca_nombre", "fabricante_id",
+          "fabricante_nombre", "control_lotes", "control_vencimiento", "codigo_barras", "atributos",
+          "atributos_archivados", "atributos_faltantes"}
 CAMPOS_OPCION = {"id", "negocio_id", "sku", "nombre", "unidad"}
 
 
@@ -151,7 +153,8 @@ class ListadoTests(BaseProductos):
         for i in range(6):
             crear_producto_prueba(self.negocio, categoria=self.snacks if i % 2 else self.bebidas)
         contexto = resolver_contexto_negocio(self.tienda.administrador, self.negocio.pk)
-        with self.assertNumQueries(1):
+        # Número fijo: productos + valores + obligatorios de categoría + códigos (Fase 4).
+        with self.assertNumQueries(4):
             datos = ProductoSerializer(productos_del_negocio(contexto), many=True).data
         self.assertEqual(len(datos), 9)
 
@@ -481,13 +484,16 @@ class DocumentacionProductosTests(TestCase):
         self.assertEqual(set(paths[base + "{producto_id}/"]), {"get", "patch"})
         self.assertEqual(set(paths[base + "opciones/"]), {"get"})
         self.assertEqual({p["name"] for p in paths[base]["get"]["parameters"]},
-                         {"negocio_id", "page", "search", "categoria_id", "activo"})
+                         {"negocio_id", "page", "search", "categoria_id", "activo", "marca_id", "fabricante_id",
+                          "control_lotes", "control_vencimiento", "codigo_barras"})
         componentes = schema["components"]["schemas"]
         self.assertEqual(set(componentes["Producto"]["properties"]), CAMPOS)
         self.assertEqual(set(componentes["ProductoOpcion"]["properties"]), CAMPOS_OPCION)
         alta = componentes["CrearProductoRequest"]
         self.assertEqual(set(alta["properties"]),
-                         {"categoria_id", "sku", "nombre", "descripcion", "unidad", "precio_venta", "stock_minimo"})
+                         {"categoria_id", "sku", "nombre", "descripcion", "unidad", "precio_venta", "stock_minimo",
+                          "marca_id", "fabricante_id", "control_lotes", "control_vencimiento", "codigo_barras",
+                          "atributos"})
         self.assertEqual(set(alta["required"]), {"categoria_id", "sku", "nombre", "unidad", "precio_venta"})
         for campo in ("precio_venta", "stock_minimo"):
             self.assertEqual(alta["properties"][campo]["type"], "string")

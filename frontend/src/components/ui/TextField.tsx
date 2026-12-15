@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import type { InputHTMLAttributes } from 'react'
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; errors?: string[]; hint?: string }
+import type { InputHTMLAttributes, Ref } from 'react'
+type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; errors?: string[]; hint?: string; ref?: Ref<HTMLInputElement> }
 export function TextField({ label, errors = [], hint, id, ...props }: Props) {
   const generatedId = useId()
   const fieldId = id ?? generatedId

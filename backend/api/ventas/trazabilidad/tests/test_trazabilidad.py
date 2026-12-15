@@ -137,7 +137,7 @@ class TrazabilidadVentaTests(BaseTrazabilidadVenta):
         self.assertEqual(segunda.data["count"], 3)
 
         contexto = resolver_contexto_negocio(self.actor, self.negocio.pk)
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(3):  # + asignaciones por lote en una sola consulta
             datos = MovimientoVentaSerializer(
                 movimientos_de_venta(contexto, self.venta.pk),
                 many=True,

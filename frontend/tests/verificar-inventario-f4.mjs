@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import React, { act } from 'react'
 import { JSDOM } from 'jsdom'
-import { createServer } from 'vite'
+import { createServer } from './helpers/vite.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost:5173/' })
 const originals = new Map()
@@ -152,25 +152,26 @@ function manejadorF4(estado) {
     if (request.method === 'GET' && ruta === '/negocios/1/configuracion/productos/') {
       return structuredClone(estado.config)
     }
-    const producto = /^\/negocios\/1\/productos\/(\d+)\/$/.exec(ruta)
+    const producto = /^\/negocios\/1\/productos\/opciones\/(\d+)\/$/.exec(ruta)
     if (request.method === 'GET' && producto) {
-      const detalle = estado.productos[Number(producto[1])]
-      assert.ok(detalle, 'Producto F4 no preparado.')
-      return structuredClone(detalle)
-    }
-    const presentaciones = /^\/negocios\/1\/productos\/(\d+)\/presentaciones\/opciones\/$/.exec(ruta)
-    if (request.method === 'GET' && presentaciones) {
-      return pagina(structuredClone(estado.presentaciones[Number(presentaciones[1])] ?? []))
+      const id = Number(producto[1])
+      const { negocio_id, sku, nombre, unidad, control_lotes, control_vencimiento } = estado.productos[id]
+      const { cantidad, vendible, no_vendible, version } = estado.existencias[id]
+      const presentaciones = estado.presentaciones[id].filter(({ activo }) => activo)
+        .map(({ id, nombre, factor, codigo_barras }) => ({ id, nombre, factor, codigo_barras }))
+      return {
+        id, negocio_id, sku, nombre, unidad, control_lotes, control_vencimiento, codigo_barras: null,
+        configuracion_version: estado.config.version, presentaciones,
+        unidades_operacion: unidad === 'kg' ? ['kg', 'g'] : ['unidad'],
+        existencia: { cantidad, vendible, no_vendible, version },
+      }
     }
     const lotes = /^\/negocios\/1\/productos\/(\d+)\/lotes\/$/.exec(ruta)
     if (request.method === 'GET' && lotes) {
       return pagina(structuredClone(estado.lotes[Number(lotes[1])] ?? []))
     }
-    const existencia = /^\/negocios\/1\/existencias\/(\d+)\/$/.exec(ruta)
-    if (request.method === 'GET' && existencia) {
-      const saldo = estado.existencias[Number(existencia[1])]
-      assert.ok(saldo, 'Existencia F4 no preparada.')
-      return structuredClone(saldo)
+    if (request.method === 'GET' && /^\/negocios\/1\/(existencias|productos)\/\d+\/$/.test(ruta)) {
+      throw new ApiException('permission_denied', 'La consulta requiere otro permiso.', {}, 403)
     }
     if (request.method === 'POST' && ruta === '/negocios/1/movimientos/') {
       if (estado.conflictoMovimiento) {
@@ -254,7 +255,8 @@ try {
   let dialog = await abrir('Entrada')
   await change(campo('producto_id'), '1')
   assert.ok(peticiones.some((item) => item.method === 'GET' && item.path === '/negocios/1/configuracion/productos/'))
-  assert.ok(peticiones.some((item) => item.path === '/negocios/1/productos/1/presentaciones/opciones/?page=1'))
+  assert.ok(peticiones.some((item) => item.path === '/negocios/1/productos/opciones/1/'))
+  assert.ok(!peticiones.some((item) => /\/(existencias|productos)\/\d+\/$/.test(item.path)))
   assert.ok(peticiones.some((item) => item.path === '/negocios/1/productos/1/lotes/?page=1'))
   assert.match(dialog.textContent, /Saldo actual: 100\.000 unidad\. Versión: 5\./)
   assert.match(dialog.textContent, /Vendible: 100\.000 unidad/)
@@ -424,15 +426,20 @@ try {
   f4.existencias[1].version = 6
   f4.existencias[1].cantidad = '101.000'
   f4.existencias[1].vendible = '101.000'
-  f4.lotes[1][0].cantidad = '21.000'
-  f4.lotes[1][0].vendible = '21.000'
+  f4.lotes[1][1].cantidad = '81.000'
+  f4.lotes[1][1].vendible = '81.000'
   await click(boton('Actualizar saldo'))
   assert.ok(peticiones.filter((item) => item.path === '/negocios/1/configuracion/productos/').length > ajustesConfigAntes,
     'Actualizar saldo recarga la configuración esperada.')
   assert.match(dialog.textContent, /Saldo actual: 101\.000 unidad\. Versión: 6\./)
   assert.equal(campo('lote_1_stock_objetivo').value, '18.000', 'El objetivo escrito se conserva al recargar.')
+  assert.equal(campo('lote_2_stock_objetivo').value, '81.000', 'El lote sin editar conserva el saldo actualizado.')
   assert.equal(campo('stock_objetivo').value, '98')
   assert.equal(campo('motivo').value, 'Conteo F4')
+  await submit()
+  assert.equal(posts('/ajustes/').length, 1, 'El objetivo total se debe conciliar antes de otro envío.')
+  assert.match(dialog.textContent, /La suma de los objetivos por lote \(99\.000\)/)
+  await change(campo('stock_objetivo'), '99')
   await submit()
   assert.equal(posts('/ajustes/').length, 2)
   const reintentoAjuste = posts('/ajustes/')[1].body
@@ -480,6 +487,32 @@ try {
   assert.deepEqual(reintentoEntrada.lotes, [{ lote_id: 201, cantidad: '1.000' }])
   assert.equal(dialogo(), null)
   console.log('OK F9 conflicto de movimiento: datos conservados, recarga F4 y nueva clave.')
+
+  const sinLotes = crearEstadoF4()
+  sinLotes.productos[1].control_lotes = false
+  sinLotes.productos[1].control_vencimiento = false
+  sinLotes.lotes[1] = []
+  await preparar({ permisos: ['registrar_entrada'], estado: sinLotes })
+  dialog = await abrir('Entrada')
+  await change(campo('producto_id'), '1')
+  await change(campo('modo_cantidad'), 'p:9')
+  await change(campo('cantidad'), '2')
+  await change(campo('motivo'), 'Recepción en cajas')
+  f4.conflictoMovimiento = { presentacion_id: ['La presentación cambió.'] }
+  await submit()
+  assert.equal(posts()[0].body.presentacion_id, 9)
+  f4.presentaciones[1][0].activo = false
+  await click(boton('Actualizar datos'))
+  assert.equal(campo('modo_cantidad').value, '')
+  assert.equal(campo('cantidad').value, '2')
+  await submit()
+  assert.equal(posts().length, 1, 'Dos cajas no se reinterpretan como dos unidades.')
+  assert.match(dialog.textContent, /La presentación o unidad ya no está disponible/)
+  await change(campo('modo_cantidad'), 'base')
+  await submit()
+  assert.equal(posts()[1].body.cantidad, '2.000')
+  assert.equal(posts()[1].body.presentacion_id, undefined)
+  console.log('OK F9 presentación desactivada: conserva los datos y requiere elegir explícitamente la unidad.')
 
   await render(null)
 } finally {

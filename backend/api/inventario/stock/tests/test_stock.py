@@ -56,7 +56,7 @@ class ExistenciasTests(TestCase):
     def test_campos_exactos_cero_minimos_inactivos_y_orden_por_producto(self):
         rows = self.todas()
         self.assertEqual([r["producto"]["id"] for r in rows], [self.cero.pk, self.igual.pk, self.bajo.pk])
-        self.assertTrue(all(set(r) == {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version"} for r in rows))
+        self.assertTrue(all(set(r) == {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version", "control_lotes", "vendible", "no_vendible"} for r in rows))
         self.assertEqual(set(rows[0]["producto"]), {"id", "negocio_id", "nombre", "sku", "unidad", "activo", "categoria_id", "categoria_nombre"})
         self.assertEqual(rows[0]["cantidad"], "0.000")
         self.assertFalse(rows[0]["bajo_minimo"])
@@ -140,4 +140,5 @@ class ExistenciasTests(TestCase):
         self.assertEqual({p["name"] for p in list_path["get"]["parameters"]},
                          {"negocio_id", "page", "search", "categoria_id", "activo", "bajo_minimo"})
         self.assertEqual(set(schema["components"]["schemas"]["Existencia"]["properties"]),
-                         {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version"})
+                         {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version",
+                      "control_lotes", "vendible", "no_vendible"})

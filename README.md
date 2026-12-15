@@ -110,6 +110,11 @@ Seguir la [guía de GitHub del equipo](guiagithub.md) para nombres de ramas, com
 - **Fase 4 · Aplicación funcional y catálogo configurable.** La [guía de la fase](fase4.md) define alcance, reglas, reparto y dependencias: backend primero y frontend después de su cierre. Todas las pantallas operan por HTTP con los datos del [seeder](backend/SEED_DESARROLLO.md); las nuevas capacidades se implementan en los issues de esta fase.
 - **Fase 5 · Revisión visual y pruebas de uso.** Verificación de presentación, accesibilidad y experiencia sobre los flujos funcionales conectados que entrega fase 4.
 
+El [cierre backend #123](backend/CIERRE_FASE4.md) documenta cómo comprobar desde
+una copia limpia las APIs, archivos privados, permisos y el seeder ampliado de
+80 lotes. Una vez integrado y verificado en `dev`, Henry puede iniciar #132;
+los módulos ampliados de frontend conservan sus propias entregas y revisiones.
+
 ### Desarrollo en paralelo e integración
 
 Antes de implementar cada flujo, backend y frontend acuerdan las rutas, los datos de entrada, la autenticación, los permisos, las respuestas y los errores. Los requisitos técnicos de Django y React, junto con el contrato de API, se consultan desde los issues de la Fase 1.
@@ -246,6 +251,6 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
-El frontend usa datos simulados por defecto. Para conectarlo con Django, configurar `VITE_API_MODE=http` en `frontend/.env.local` y reiniciar Vite. Las cuentas simuladas no existen en PostgreSQL. Consultar el [README del frontend](frontend/README.md) para preparar y probar ambos modos.
+El frontend consulta Django por HTTP de forma predeterminada y exclusiva. Preparar los datos con el [seeder de desarrollo](backend/SEED_DESARROLLO.md) y usar una cuenta `seed_admin_*` con la clave elegida localmente. No se necesita un selector de modo. Consultar el [README del frontend](frontend/README.md).
 
 Abre [http://localhost:5173/](http://localhost:5173/) o la URL que indique Vite. La instalación local queda verificada cuando las migraciones se aplican en PostgreSQL, Django responde y React compila y abre en el navegador. [Documentación de npm ci](https://docs.npmjs.com/cli/commands/npm-ci/)
