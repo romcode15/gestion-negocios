@@ -51,6 +51,11 @@ La base de formularios configurables de #133 se documenta en
 parte de la suite común. La integración temporal compone los mismos controles
 con las opciones, escritura y descarga privadas de Django.
 
+La pantalla de configuración de #134 (`/negocio/configuracion`) se describe en
+[ESTRUCTURA.md](ESTRUCTURA.md#configuración-de-productos--fase-4--134).
+`npm.cmd run test:configuracion` ejecuta sus pruebas DOM; el verificador
+PostgreSQL la recorre con la App completa contra Django.
+
 Desde frontend:
 
 ```powershell

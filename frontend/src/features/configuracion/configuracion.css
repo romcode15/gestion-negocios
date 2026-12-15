@@ -1,0 +1,23 @@
+.configuracion-resumen { margin: 1rem 0; padding: 1rem; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); }
+.configuracion-resumen h2 { margin-top: 0; font-size: 1.05rem; }
+.configuracion-resumen dl { display: grid; gap: .6rem; margin: 0; }
+.configuracion-resumen dl > div { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr; gap: .75rem; }
+.configuracion-resumen dt { font-weight: 600; }
+.configuracion-resumen dd { margin: 0; overflow-wrap: anywhere; }
+.configuracion-form { display: grid; gap: 1rem; }
+.configuracion-bloque, .configuracion-dimension { min-width: 0; border: 1px solid var(--control-border); border-radius: var(--radius); padding: .85rem; }
+.configuracion-bloque > legend, .configuracion-dimension > legend { padding: 0 .3rem; font-weight: 600; }
+.configuracion-dimensiones { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
+.configuracion-check { display: flex; align-items: center; gap: .5rem; margin: .35rem 0; cursor: pointer; }
+.configuracion-check input { width: auto; }
+.configuracion-capacidades { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.configuracion-capacidad { padding-bottom: .75rem; border-bottom: 1px solid var(--control-border); }
+.configuracion-capacidad:last-child { border-bottom: 0; }
+.configuracion-ayuda { font-size: .85rem; opacity: .85; }
+.configuracion-ayuda p { margin: .2rem 0 .2rem 1.75rem; }
+.configuracion-dependencia { font-weight: 600; }
+.configuracion-aviso, .configuracion-conflicto, .configuracion-lectura { padding: .85rem 1rem; border-radius: var(--radius); background: var(--background); border-left: 4px solid var(--control-border); }
+.configuracion-conflicto { border-left-color: var(--danger); }
+.configuracion-aviso h3 { margin-top: 0; font-size: 1rem; }
+.configuracion-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+@media (max-width: 560px) { .configuracion-resumen dl > div { grid-template-columns: 1fr; gap: .2rem; } .configuracion-ayuda p { margin-left: 0; } }
