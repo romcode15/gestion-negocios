@@ -12,6 +12,44 @@ presentaciones/archivos y lotes pertenecen a sus features. Imports y ejemplos:
 la selección de modos y semilla operativa mencionadas allí quedan sustituidas
 por esta base HTTP y el seeder Django.
 
+## Configuración de productos · Fase 4 / #134
+
+```text
+src/features/configuracion/
+├── types.ts, api.ts               # Contrato B1 (#132), sin cambios
+├── capacidades.ts                 # Nueve capacidades, dependencias, PATCH mínimo y lectura por permiso
+├── eventos.ts                     # Publica la configuración confirmada por Django
+├── useConfiguracionProductos.ts   # Hook para pantallas/formularios consumidores
+├── configuracion.css
+├── components/
+│   ├── ResumenConfiguracion.tsx   # Configuración efectiva guardada
+│   ├── FormularioConfiguracion.tsx# Unidades, capacidades, días de alerta, errores y 409
+│   └── TransicionLotesAviso.tsx   # Explica y enlaza la transición; nunca la ejecuta
+└── pages/index.tsx                # Una pantalla por negocio activo
+src/app/routes/EnlaceModulo.tsx    # Enlace solo a módulos registrados y permitidos
+```
+
+- **Navegación:** entrada `configuracion` en `app/routes/modules.ts`, con
+  `consultar_configuracion_productos` o `editar_configuracion_productos`. Sin
+  editar, la pantalla es de solo lectura; el backend valida igualmente.
+- **Consumidores:** `useConfiguracionProductos()` basta con cualquier permiso
+  operativo (conjunto C de B1), sin permisos administrativos ni la entrada de
+  navegación. Al guardar, la respuesta del servidor se publica a los
+  consumidores montados del mismo negocio sin otra lectura. Usar
+  `claveConfiguracion(config)` como `key` de formularios para descartar
+  campos de una versión anterior; cambiar de negocio descarta respuestas y
+  publicaciones del anterior.
+- **Guardado:** PATCH solo con los campos modificados y `version_esperada`.
+  Los errores 400 (desactivación incompatible, unidades en uso) se muestran en
+  su campo conservando la selección. Un 409 recarga la versión actual y lista
+  los cambios no guardados; reaplicarlos requiere acción explícita.
+- **Catálogos (#136, Diana):** `capacidades.ts` ya enlaza marcas y
+  fabricantes por los ids `marcas`/`fabricantes`; el enlace aparece al
+  registrar esas entradas en `modules.ts` y `EntradaModulo['id']`.
+- **Pruebas:** `npm.cmd run test:configuracion` (DOM con doble de transporte
+  solo de tests) y `tests/verificar-configuracion-http.mjs`, invocado por el
+  verificador PostgreSQL contra Django real.
+
 ## Scripts de pruebas
 
 Los verificadores `.mjs` se encuentran en `frontend/tests/`, separados del

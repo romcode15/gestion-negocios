@@ -596,6 +596,15 @@ try {
   console.log('OK F4/F1 HTTP real: configuración versionada, multipart, replay sin duplicar, descarga idéntica y aislamiento/sesión por IDs.')
   const { verificarFormulariosHttp } = await import('./verificar-formularios-http.mjs')
   await verificarFormulariosHttp({ load, inAct, until, shop, hardware, producto, otherProduct, requests })
+  const { verificarConfiguracionHttp } = await import('./verificar-configuracion-http.mjs')
+  await verificarConfiguracionHttp({ load, inAct, until, go, change, login, logout, fail, requests, holdNext, shop, hardware,
+    recargar: async () => {
+      await act(async () => root.unmount())
+      root = createRoot(document.getElementById('root'))
+      await act(async () => root.render(React.createElement(App)))
+      await until(() => document.querySelector('#negocio-activo'), 'recarga de sesión de configuración')
+    },
+  })
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')

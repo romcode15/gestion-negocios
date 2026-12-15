@@ -64,6 +64,12 @@ Para importes de una confirmación, mostrar el resultado del servidor. Si se mue
 
 ## Configuración · Henry
 
+La pantalla de #134 está en `features/configuracion/` y se abre en
+`/negocio/configuracion` con `consultar_configuracion_productos` o
+`editar_configuracion_productos`. Detalle de archivos, consumidores y
+navegación: [ESTRUCTURA.md](ESTRUCTURA.md#configuración-de-productos--fase-4--134).
+Requiere revisión/integración en dev antes de #137.
+
 Una pantalla por negocio: unidades disponibles y nueve capacidades. Sin perfiles iniciales ni nombres de negocios como condición de código. Estado inicial de la API, edición con `version_esperada` y mensajes claros para dependencias/desactivación protegida. Ante 409 recargar para revisar, sin sobrescribir automáticamente la decisión de otro usuario.
 
 Habilitar permite capturar la capacidad, no obliga a todos los productos a usarla. Explicar que un producto existente con saldo debe pasar por transición antes de controlar lotes. La política de un producto trazado ya utilizado no se convierte silenciosamente en stock básico. Cambiar configuración invalida las opciones/formularios afectados y no borra su histórico.
