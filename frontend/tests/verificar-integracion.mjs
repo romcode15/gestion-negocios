@@ -594,6 +594,8 @@ try {
   await logout()
   await fail(() => productos.descargarArchivoProducto(shop.id, producto.id, archivo.id), 'not_authenticated', 403)
   console.log('OK F4/F1 HTTP real: configuración versionada, multipart, replay sin duplicar, descarga idéntica y aislamiento/sesión por IDs.')
+  const { verificarFormulariosHttp } = await import('./verificar-formularios-http.mjs')
+  await verificarFormulariosHttp({ load, inAct, until, shop, hardware, producto, otherProduct, requests })
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')

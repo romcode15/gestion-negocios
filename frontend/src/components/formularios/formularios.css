@@ -1,0 +1,9 @@
+.configurable-section { min-width: 0; display: grid; gap: .85rem; margin: .75rem 0; padding: .85rem; border: 1px solid var(--border, #cbd5e1); border-radius: .5rem; }
+.configurable-section legend { padding: 0 .3rem; font-weight: 600; }
+.configurable-section ul { padding-left: 1.25rem; }
+.configurable-section li { overflow-wrap: anywhere; }
+.configurable-section li button, .configurable-section li a { margin: .4rem; }
+.configurable-preview { display: block; max-width: min(100%, 18rem); max-height: 14rem; object-fit: contain; }
+.configurable-selector { min-width: 0; }
+.configurable-section input, .configurable-section select { max-width: 100%; min-width: 0; }
+@media (max-width: 480px) { .configurable-section { padding: .65rem; } .configurable-section li button { display: block; max-width: 100%; white-space: normal; } }
