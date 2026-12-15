@@ -45,6 +45,12 @@ El selector de membresías consulta `roles/asignables/`: solo ofrece roles del n
 
 ## Verificar los cambios
 
+La base de formularios configurables de #133 se documenta en
+[COMPONENTES.md](COMPONENTES.md#formularios-configurables--fase-4--133).
+`npm.cmd run test:formularios-configurables` ejecuta sus pruebas DOM y forma
+parte de la suite común. La integración temporal compone los mismos controles
+con las opciones, escritura y descarga privadas de Django.
+
 Desde frontend:
 
 ```powershell

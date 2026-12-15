@@ -42,6 +42,12 @@ de `ventas/productos/`; para crear/editar, las de catálogo de cada campo.
 
 ## Componentes y modales · Henry
 
+La base de #133 está en `components/formularios/`, sobre `FormModal` y los
+controles existentes. Props, ejemplos, límites e inventario reutilizado:
+[COMPONENTES.md](COMPONENTES.md#formularios-configurables--fase-4--133).
+Esta entrega requiere revisión/integración en dev antes de sus consumidores;
+no sustituye las pantallas de configuración, producto, inventario o venta.
+
 Ampliar `src/components/ui/FormModal.tsx`, controles y feedback existentes. Los componentes de dominio reciben datos/acciones tipadas; no conceden permisos ni calculan FEFO. Mantener etiquetas, foco inicial/restauración, Escape y bloqueo durante envío; mostrar error por campo y resumen accesible cuando corresponda.
 
 | Componente reutilizable | Propósito |
