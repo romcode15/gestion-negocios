@@ -13,7 +13,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection, connections
+from django.db import connection, connections, reset_queries
 from django.db.models import Count, F, Sum
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -165,8 +165,12 @@ class AmpliacionInventarioTests(TestCase):
         producto.nombre = "Editado localmente"
         producto.save()
         antes = _estado()
+        # La preparación supera 9000 consultas; sin limpiar el registro, el
+        # contexto puede observar una lista vacía al rotar el buffer de Django.
+        reset_queries()
         with CaptureQueriesContext(connection) as consultas:
             repetido, creado = aplicar_inventario()
+        self.assertGreater(len(consultas), 0, "El replay debe observarse, no pasar con una captura vacía.")
         self.assertFalse(creado)
         self.assertEqual(repetido, datos)
         self.assertEqual(_estado(), antes)
