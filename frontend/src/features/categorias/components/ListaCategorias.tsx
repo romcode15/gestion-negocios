@@ -15,10 +15,11 @@ type EstadoFiltro = '' | 'true' | 'false'
 
 interface Props {
   onEditar: ((categoria: Categoria) => void) | null
+  onAtributos?: ((categoria: Categoria) => void) | null
   refresco?: number
 }
 
-export function ListaCategorias({ onEditar, refresco = 0 }: Props) {
+export function ListaCategorias({ onEditar, onAtributos = null, refresco = 0 }: Props) {
   const [page, setPage] = useState(1)
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState<EstadoFiltro>('')
@@ -77,12 +78,16 @@ export function ListaCategorias({ onEditar, refresco = 0 }: Props) {
           { key: 'nombre', header: 'Nombre', render: (c) => c.nombre },
           { key: 'descripcion', header: 'Descripción', render: (c) => c.descripcion || '—' },
           { key: 'estado', header: 'Estado', render: (c) => (c.activo ? 'Activa' : 'Inactiva') },
-          ...(onEditar
+          ...(onEditar || onAtributos
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (c: Categoria) => (
-                  <Button type="button" onClick={() => onEditar(c)} aria-label={`Editar ${c.nombre}`}>Editar</Button>
+                  <>
+                    {onEditar && <Button type="button" onClick={() => onEditar(c)} aria-label={`Editar ${c.nombre}`}>Editar</Button>}
+                    {onEditar && onAtributos && ' '}
+                    {onAtributos && <Button type="button" onClick={() => onAtributos(c)} aria-label={`Atributos de ${c.nombre}`}>Atributos</Button>}
+                  </>
                 ),
               }]
             : []),
