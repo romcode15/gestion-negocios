@@ -255,6 +255,7 @@ function FormularioAtributo({ categoria, inicial, onCancelar, onGuardado }: {
           </div>
         )}
         {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
+        {(errores.non_field_errors ?? []).map((m) => <ErrorMessage key={m}>{m}</ErrorMessage>)}
         <p>
           <Button type="submit" pending={pending} pendingLabel="Guardando…">{inicial ? 'Guardar atributo' : 'Crear atributo'}</Button>{' '}
           <Button type="button" onClick={onCancelar} disabled={pending}>Cancelar</Button>

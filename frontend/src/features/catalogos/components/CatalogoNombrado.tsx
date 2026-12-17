@@ -290,6 +290,7 @@ function FormularioNombrado<T extends NombradoBase>({ config, inicial, onClose, 
         </div>
       )}
       {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
+      {(errores.non_field_errors ?? []).map((m) => <ErrorMessage key={m}>{m}</ErrorMessage>)}
     </FormModal>
   )
 }
