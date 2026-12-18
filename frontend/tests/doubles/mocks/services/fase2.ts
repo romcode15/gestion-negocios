@@ -134,7 +134,7 @@ function run(data: EstadoFase2, request: ApiRequest, url: URL, negocioId: number
     }
     const existing = detailId ? product(data, negocioId, detailId) ?? notFound() : undefined
     if (method === 'GET') return productResponse(data, existing!)
-    const input = record(body, ['categoria_id', 'sku', 'nombre', 'descripcion', 'unidad', 'precio_venta', 'stock_minimo', ...(method === 'PATCH' ? ['activo'] : [])], method === 'PATCH')
+    const input = record(body, ['categoria_id', 'sku', 'nombre', 'descripcion', 'unidad', 'precio_venta', 'stock_minimo', ...(method === 'PATCH' ? ['activo'] : []), 'marca_id', 'fabricante_id', 'codigo_barras', 'control_lotes', 'control_vencimiento', 'atributos', 'archivar_atributos_anteriores'], method === 'PATCH')
     const candidate: ProductoMock = existing ? { ...existing } : { id: nextId(data.productos), negocio_id: negocioId, categoria_id: 0, sku: '', nombre: '', descripcion: '', unidad: 'unidad', precio_venta: '0.00', stock_minimo: '0.000', activo: true }
     if (method === 'POST' || Object.hasOwn(input, 'categoria_id')) candidate.categoria_id = id(input.categoria_id, 'categoria_id')
     const cat = category(data, negocioId, candidate.categoria_id)

@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import React, { act } from 'react'
+import { JSDOM } from 'jsdom'
+import { createServer } from './helpers/vite.mjs'
+
+const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { url: 'http://localhost:5173/' })
+const originals = new Map()
+for (const name of ['window', 'document', 'HTMLElement', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'MutationObserver', 'getComputedStyle']) {
+  originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
+  Object.defineProperty(globalThis, name, { configurable: true, value: name === 'getComputedStyle' ? dom.window.getComputedStyle.bind(dom.window) : dom.window[name] })
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const { createRoot } = await import('react-dom/client')
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
+const root = createRoot(document.getElementById('root'))
+const h = React.createElement
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 40)) })
+const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set
+const selSetter = Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, 'value').set
+
+async function escribir(el, valor, esSelect = false) {
+  assert.ok(el, 'Falta un campo esperado.')
+  await act(async () => {
+    ;(esSelect ? selSetter : setter).call(el, valor)
+    el.dispatchEvent(new dom.window.Event(esSelect ? 'change' : 'input', { bubbles: true }))
+  })
+}
+async function marcar(el) {
+  assert.ok(el, 'Falta una casilla esperada.')
+  await act(async () => el.click())
+}
+const dialogo = () => document.querySelector('[role="dialog"]')
+const campo = (nombre) => dialogo().querySelector(`[name="${nombre}"]`)
+async function elegirCategoria(valor) {
+  for (let i = 0; i < 25 && ![...campo('categoria_id').options].some((o) => o.value === valor); i++) await flush()
+  await escribir(campo('categoria_id'), valor, true)
+  await flush()
+}
+async function enviar() {
+  const form = dialogo().querySelector('form')
+  await act(async () => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+  await flush()
+}
+const ultima = (mocks, metodo) => mocks.escriturasDeProductos().filter((e) => e.metodo === metodo).at(-1)
+
+try {
+  const load = (path) => server.ssrLoadModule('/src/' + path)
+  const transport = await load('mocks/services/transport.ts')
+  const avanzados = await load('mocks/services/productos-avanzados.ts')
+  const catalogos = await load('mocks/services/catalogos.ts')
+  const { SessionContext } = await load('app/providers/SessionContext.ts')
+  const { crearSessionStore } = await load('app/providers/sessionStore.ts')
+  const { FormularioProducto } = await load('features/productos/components/FormularioProducto.tsx')
+
+  transport.reiniciarMocks()
+  transport.configurarMocks({ latencia: 0 })
+  // Opciones de marca y fabricante disponibles en el negocio 1.
+  const ctx = { autorizar() {} }
+  catalogos.resolverCatalogos('POST', { nombre: 'Ferro Norte' }, '/negocios/1/marcas/', ctx)
+  catalogos.resolverCatalogos('POST', { nombre: 'Lab Sur' }, '/negocios/1/fabricantes/', ctx)
+
+  const store = crearSessionStore()
+  function Proveedor({ children }) {
+    const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+    return h(SessionContext.Provider, { value: { ...state, store } }, children)
+  }
+  await act(async () => { await store.login({ username: 'admin_tienda', password: 'Demo-12345!' }) })
+
+  let montajes = 0
+  const montar = async (inicial, onGuardado = () => {}) => {
+    const key = String(++montajes)
+    await act(async () => root.render(h(Proveedor, null, h(FormularioProducto, { key, inicial, onClose: () => {}, onGuardado }))))
+    await flush()
+  }
+  const avanzadoPrueba = {
+    id: 9, negocio_id: 1, categoria_id: 1, categoria_nombre: 'Alimentos', sku: 'EDIT-1', nombre: 'Editar', descripcion: '',
+    unidad: 'unidad', precio_venta: '1.00', stock_minimo: '0.000', activo: true, marca_id: null, fabricante_id: null,
+    codigo_barras: null, control_lotes: false, control_vencimiento: false, atributos: [{ atributo_id: 1, valor: true }], atributos_archivados: [], atributos_faltantes: [],
+  }
+
+  // --- 1. Sin capacidades: no aparece "Datos avanzados" y el envío solo lleva campos básicos ---
+  avanzados.configurarCapacidadesProductos(1, {})
+  await montar(null)
+  await elegirCategoria('1')
+  assert.doesNotMatch(dialogo().textContent, /Datos avanzados/, 'Sin capacidades no debe mostrarse la sección.')
+  await escribir(campo('sku'), 'basico-1')
+  await escribir(campo('nombre'), 'Sin avanzados')
+  await escribir(campo('precio_venta'), '3.00')
+  await enviar()
+  const basico = ultima(avanzados, 'POST').body
+  for (const clave of ['marca_id', 'fabricante_id', 'codigo_barras', 'control_lotes', 'control_vencimiento', 'atributos']) {
+    assert.ok(!(clave in basico), `Sin capacidad no debe enviarse ${clave}.`)
+  }
+  console.log('OK sin capacidades: no aparece la sección y el envío solo lleva campos básicos.')
+
+  // --- 2. Con capacidades: campos por tipo, vencimiento condicionado y payload exacto ---
+  avanzados.configurarCapacidadesProductos(1, { marcas: true, fabricantes: true, codigos_barras: true, lotes: true, vencimientos: true, atributos: true })
+  let guardadoConId = null
+  await montar(null, (p) => { guardadoConId = p })
+  await elegirCategoria('1')
+  assert.match(dialogo().textContent, /Datos avanzados/)
+  const marcaSelect = campo('marca_id')
+  assert.ok([...marcaSelect.options].some((o) => o.textContent === 'Ferro Norte'), 'La marca debe listarse.')
+  assert.ok(campo('fabricante_id'), 'El fabricante debe aparecer con su capacidad.')
+  assert.ok(campo('codigo_barras'), 'El código de barras debe aparecer.')
+  assert.equal(campo('control_vencimiento'), null, 'Vencimiento solo aparece cuando hay control de lotes.')
+  await marcar(campo('control_lotes'))
+  assert.ok(campo('control_vencimiento'), 'Con lotes activos debe aparecer vencimiento.')
+  await marcar(campo('control_vencimiento'))
+  const seleccion = campo('atributo-color')
+  assert.ok([...seleccion.options].some((o) => o.textContent === 'Azul'), 'La selección muestra opciones activas.')
+  assert.ok(![...seleccion.options].some((o) => o.textContent === 'Rojo'), 'La selección no muestra opciones inactivas.')
+  assert.ok(campo('atributo-fragil'), 'El atributo booleano debe ser casilla.')
+  assert.ok(campo('atributo-medida'), 'El atributo decimal debe ser texto numérico.')
+  assert.ok(campo('atributo-material'), 'El atributo texto debe ser campo de texto.')
+  await escribir(campo('sku'), 'avanzado-2')
+  await escribir(campo('nombre'), 'Con avanzados')
+  await escribir(campo('precio_venta'), '4.00')
+  await escribir(campo('marca_id'), String([...marcaSelect.options].find((o) => o.textContent === 'Ferro Norte').value), true)
+  await escribir(campo('codigo_barras'), '0012')
+  await marcar(campo('atributo-fragil'))
+  await escribir(campo('atributo-medida'), '2.50')
+  await escribir(campo('atributo-color'), 'azul', true)
+  await enviar()
+  const avanzadoEnviado = ultima(avanzados, 'POST').body
+  assert.equal(avanzadoEnviado.marca_id, Number([...marcaSelect.options].find((o) => o.textContent === 'Ferro Norte').value))
+  assert.equal(avanzadoEnviado.fabricante_id, null)
+  assert.equal(avanzadoEnviado.codigo_barras, '0012', 'El código conserva ceros iniciales.')
+  assert.equal(avanzadoEnviado.control_lotes, true)
+  assert.equal(avanzadoEnviado.control_vencimiento, true)
+  assert.deepEqual(avanzadoEnviado.atributos, [
+    { atributo_id: 1, valor: true },
+    { atributo_id: 2, valor: '2.50' },
+    { atributo_id: 4, valor: 'azul' },
+  ], 'Solo se envían atributos con valor.')
+  assert.ok(guardadoConId, 'Al guardar con éxito se notifica el producto.')
+  console.log('OK con capacidades: campos por tipo, vencimiento condicionado y payload exacto.')
+
+  // --- 3. Error de atributos del servidor se muestra y conserva los datos ---
+  avanzados.configurarErrorAtributos('El atributo Color no pertenece a la categoría.')
+  await montar(null)
+  await elegirCategoria('1')
+  await escribir(campo('sku'), 'error-3')
+  await escribir(campo('nombre'), 'Con error')
+  await escribir(campo('precio_venta'), '1.00')
+  await enviar()
+  assert.match(dialogo().textContent, /El atributo Color no pertenece a la categoría\./, 'Debe verse el error de atributos.')
+  assert.equal(campo('nombre').value, 'Con error', 'Se conservan los datos escritos.')
+  console.log('OK error de atributos: el mensaje del servidor se muestra y no se pierden datos.')
+
+  // --- 4. Cambio de categoría: no se envían atributos de la categoría anterior y se puede archivar ---
+  avanzados.configurarCapacidadesProductos(1, { atributos: true })
+  await montar(avanzadoPrueba)
+  assert.equal(campo('archivar_atributos_anteriores'), null, 'Sin cambio de categoría no aparece archivar.')
+  await elegirCategoria('4')
+  assert.ok(campo('archivar_atributos_anteriores'), 'Al cambiar de categoría con atributos debe ofrecerse archivar.')
+  await marcar(campo('archivar_atributos_anteriores'))
+  await enviar()
+  const cambio = ultima(avanzados, 'PATCH').body
+  assert.equal(cambio.categoria_id, 4)
+  assert.equal(cambio.archivar_atributos_anteriores, true)
+  assert.deepEqual(cambio.atributos ?? [], [], 'Los atributos de la categoría anterior no deben enviarse a la nueva.')
+  console.log('OK cambio de categoría: se ofrece archivar y no se envían atributos de la categoría anterior.')
+} finally {
+  await act(async () => root.unmount())
+  await server.close()
+  dom.window.close()
+  for (const [name, descriptor] of originals) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+    else delete globalThis[name]
+  }
+  delete globalThis.IS_REACT_ACT_ENVIRONMENT
+}
