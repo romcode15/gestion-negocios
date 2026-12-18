@@ -219,6 +219,64 @@ try {
   await flush()
   assert.doesNotMatch(dialogo().textContent, /Datos avanzados/, 'Con capacidades apagadas no se muestran los datos guardados.')
   console.log('OK lectura guardada: al abrir un producto se muestran sus valores avanzados y, con capacidad apagada, no aparecen.')
+
+  // --- 7. Presentaciones: equivalencia visible, alta, factor usado, código duplicado y capacidad apagada ---
+  const { PresentacionesModal } = await load('features/productos/components/PresentacionesModal.tsx')
+  const presentacionesEnviadas = (metodo) => avanzados.escriturasDePresentaciones().filter((e) => e.metodo === metodo)
+  const botonPorTexto = (texto) => [...dialogo().querySelectorAll('button')].find((b) => b.textContent.trim() === texto)
+  const botonPorAria = (texto) => [...dialogo().querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === texto)
+  const pulsar = async (el) => { assert.ok(el, 'Falta un botón esperado.'); await act(async () => el.click()) }
+  const abrirPresentaciones = async () => {
+    await act(async () => root.render(h(Proveedor, null, h(PresentacionesModal, { producto: { id: 1, nombre: 'Arroz', unidad: 'unidad' }, onClose: () => {} }))))
+    await esperar(() => dialogo()?.textContent.includes('Caja'))
+  }
+  avanzados.configurarCapacidadesProductos(1, { presentaciones: true })
+  await abrirPresentaciones()
+  assert.match(dialogo().textContent, /1 Caja = 12 unidad/, 'La equivalencia muestra la unidad base.')
+
+  await pulsar(botonPorTexto('Nueva presentación'))
+  await escribir(campo('nombre'), 'Media docena')
+  await escribir(campo('factor'), '6')
+  await escribir(campo('precio_venta'), '3.00')
+  await escribir(campo('codigo_barras'), '0012')
+  await enviar()
+  assert.deepEqual(presentacionesEnviadas('POST').at(-1).body, { nombre: 'Media docena', factor: '6', precio_venta: '3.00', codigo_barras: '0012' }, 'El alta envía cadenas y conserva el cero inicial.')
+  await esperar(() => dialogo().textContent.includes('Presentación «Media docena» creada.'))
+
+  await pulsar(botonPorTexto('Nueva presentación'))
+  await escribir(campo('nombre'), 'Cero')
+  await escribir(campo('factor'), '0')
+  await escribir(campo('precio_venta'), '1.00')
+  const posteriores = presentacionesEnviadas('POST').length
+  await enviar()
+  assert.match(dialogo().textContent, /El factor debe ser mayor que cero\./, 'Un factor cero se rechaza en el formulario.')
+  assert.equal(presentacionesEnviadas('POST').length, posteriores, 'Un factor cero no envía nada.')
+  await escribir(campo('factor'), '1.0000001')
+  await enviar()
+  assert.equal(presentacionesEnviadas('POST').length, posteriores, 'Un factor con más decimales de los representables no envía nada.')
+
+  await pulsar(botonPorAria('Editar presentación Caja'))
+  await escribir(campo('factor'), '24')
+  await enviar()
+  assert.match(dialogo().textContent, /ya se usó y no puede cambiar/, 'Un factor ya usado no cambia.')
+  assert.deepEqual(presentacionesEnviadas('PATCH').at(-1).body, { factor: '24' }, 'En edición solo viaja el campo que cambió.')
+  await pulsar(botonPorTexto('Cancelar'))
+
+  await pulsar(botonPorTexto('Nueva presentación'))
+  await escribir(campo('nombre'), 'Pack')
+  await escribir(campo('factor'), '3')
+  await escribir(campo('precio_venta'), '1.00')
+  await escribir(campo('codigo_barras'), '7701')
+  await enviar()
+  assert.match(dialogo().textContent, /Ese código de barras ya existe en este negocio\./, 'Un código repetido en el negocio se rechaza.')
+  console.log('OK presentaciones: equivalencia, alta con cadenas y cero inicial, factor cero, factor usado y código duplicado.')
+
+  avanzados.configurarCapacidadesProductos(1, { presentaciones: false })
+  await act(async () => root.render(null))
+  await act(async () => root.render(h(Proveedor, null, h(PresentacionesModal, { producto: { id: 1, nombre: 'Arroz', unidad: 'unidad' }, onClose: () => {} }))))
+  await flush()
+  assert.match(dialogo().textContent, /capacidad está apagada/, 'Con la capacidad apagada no se administran presentaciones.')
+  console.log('OK presentaciones con capacidad apagada: no se administran.')
 } finally {
   await act(async () => root.unmount())
   await server.close()

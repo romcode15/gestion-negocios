@@ -5,8 +5,10 @@ import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
 import { Button } from '../../../components/ui/Button'
 import { TextField } from '../../../components/ui/TextField'
 import { ListaProductos } from '../components/ListaProductos'
+import { PresentacionesModal } from '../components/PresentacionesModal'
 import { ProductoModal } from '../components/ProductoModal'
 import type { ModoModal } from '../components/ProductoModal'
+import type { Producto } from '../types'
 
 export function ProductosPage() {
   const { negocioId } = useSesion()
@@ -25,6 +27,7 @@ function ProductosNegocio() {
   const puedeCrear = usePermiso('crear_producto')
   const puedeEditar = usePermiso('editar_producto')
   const [modal, setModal] = useState<ModoModal | null>(null)
+  const [presentacionesDe, setPresentacionesDe] = useState<Producto | null>(null)
   const [refresco, setRefresco] = useState(0)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [idTexto, setIdTexto] = useState('')
@@ -50,7 +53,8 @@ function ProductosNegocio() {
 
       {puedeListar
         ? <ListaProductos refresco={refresco}
-            onEditar={puedeEditar ? (p) => { setMensaje(null); setModal({ modo: 'editar', id: p.id }) } : null} />
+            onEditar={puedeEditar ? (p) => { setMensaje(null); setModal({ modo: 'editar', id: p.id }) } : null}
+            onPresentaciones={puedeEditar ? (p) => { setMensaje(null); setPresentacionesDe(p) } : null} />
         : puedeEditar && (
           <form onSubmit={abrirPorId}>
             <p>No tienes permiso para listar productos. Puedes editar uno si conoces su ID.</p>
@@ -60,6 +64,9 @@ function ProductosNegocio() {
           </form>
         )}
 
+      {presentacionesDe && (
+        <PresentacionesModal producto={presentacionesDe} onClose={() => setPresentacionesDe(null)} />
+      )}
       {modal && (
         <ProductoModal
           estado={modal}

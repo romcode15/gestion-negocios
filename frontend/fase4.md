@@ -99,6 +99,15 @@ No editar `control_lotes` de un producto existente mediante PATCH; enlazar trans
 - Errores: el mensaje de atributos que devuelve el servidor se muestra junto a los campos y no se pierden los datos escritos.
 - Pruebas: `npm run test:productos-avanzados` (sin capacidades, con capacidades, error de atributos, cambio de categoría, cambio de negocio).
 
+### Implementación de #138: presentaciones y códigos de barras
+
+- Modal por producto (botón «Presentaciones» en la lista) con la lista, alta y edición. Solo se muestra si la capacidad `presentaciones` está activa.
+- Equivalencia visible: «1 {presentación} = {factor} {unidad base}», con factor y precio como cadenas decimales.
+- Factor mayor que cero y con precisión representable (6 decimales). Un factor ya usado no cambia: el servidor responde 409 y el modal muestra el motivo.
+- Edición por PATCH con solo los campos que cambian.
+- Códigos de barras como texto que conserva ceros iniciales; vacío envía `null`. Un código repetido en el negocio se muestra junto al campo.
+- Pruebas: `npm run test:productos-avanzados`, escenario de presentaciones.
+
 ## Inventario y lotes · Kelvin
 
 Ampliar modales F2. Cantidad de entrada/salida es de la presentación/unidad de operación; distribución de lotes siempre en base, indicada en cada campo. Enviar configuración/unidad esperadas y, con presentación, factor esperado: un saldo sin cambios no garantiza que el factor siga igual. La API confirma conversión. Ajuste captura objetivo en base, no delta, y los objetivos de lotes modificados; los otros lotes conservan saldo.
