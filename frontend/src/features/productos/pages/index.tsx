@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/Button'
 import { TextField } from '../../../components/ui/TextField'
 import { ListaProductos } from '../components/ListaProductos'
 import { PresentacionesModal } from '../components/PresentacionesModal'
+import { FichaProducto } from '../components/FichaProducto'
 import { ProductoModal } from '../components/ProductoModal'
 import type { ModoModal } from '../components/ProductoModal'
 import type { Producto } from '../types'
@@ -28,6 +29,7 @@ function ProductosNegocio() {
   const puedeEditar = usePermiso('editar_producto')
   const [modal, setModal] = useState<ModoModal | null>(null)
   const [presentacionesDe, setPresentacionesDe] = useState<Producto | null>(null)
+  const [fichaDe, setFichaDe] = useState<Producto | null>(null)
   const [refresco, setRefresco] = useState(0)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [idTexto, setIdTexto] = useState('')
@@ -54,7 +56,8 @@ function ProductosNegocio() {
       {puedeListar
         ? <ListaProductos refresco={refresco}
             onEditar={puedeEditar ? (p) => { setMensaje(null); setModal({ modo: 'editar', id: p.id }) } : null}
-            onPresentaciones={puedeEditar ? (p) => { setMensaje(null); setPresentacionesDe(p) } : null} />
+            onPresentaciones={puedeEditar ? (p) => { setMensaje(null); setPresentacionesDe(p) } : null}
+            onFicha={(p) => { setMensaje(null); setFichaDe(p) }} />
         : puedeEditar && (
           <form onSubmit={abrirPorId}>
             <p>No tienes permiso para listar productos. Puedes editar uno si conoces su ID.</p>
@@ -64,6 +67,7 @@ function ProductosNegocio() {
           </form>
         )}
 
+      {fichaDe && <FichaProducto key={fichaDe.id} producto={fichaDe} onClose={() => setFichaDe(null)} />}
       {presentacionesDe && (
         <PresentacionesModal producto={presentacionesDe} onClose={() => setPresentacionesDe(null)} />
       )}
