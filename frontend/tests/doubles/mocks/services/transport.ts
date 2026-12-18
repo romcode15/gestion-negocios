@@ -8,6 +8,7 @@ import { reiniciarFase2, resolverFase2 } from './fase2'
 import { resolverFase3 } from './fase3'
 import { reiniciarCatalogos, resolverCatalogos } from './catalogos'
 import { reiniciarProductosAvanzados, resolverProductosAvanzados } from './productos-avanzados'
+import { reiniciarArchivosProducto, resolverArchivosProducto } from './archivos-producto'
 
 type Scenario = 'normal' | 'empty' | 'validation_error' | 'invalid_credentials' | 'not_authenticated' | 'permission_denied' | 'csrf_failed' | 'not_found' | 'conflict'
 export const TAMANO_PAGINA = 2
@@ -35,6 +36,7 @@ export function reiniciarMocks() {
   reiniciarFase2()
   reiniciarCatalogos()
   reiniciarProductosAvanzados()
+  reiniciarArchivosProducto()
   data = crearDatosIniciales()
   passwords = new Map(data.usuarios.map((u) => [u.username, 'Demo-12345!']))
   userId = null; csrf = false; latency = 150; scenario = 'normal'
@@ -151,6 +153,22 @@ function dispatch({ method, path, body }: ApiRequest): unknown {
     },
   })
   if (fase3.handled) return fase3.value
+  const archivosProducto = resolverArchivosProducto(method, body, route, {
+    autorizar(codes, negocioId) {
+      const business = session().negocios.find((n) => n.id === negocioId)
+      if (!business || (codes.length > 0 && !codes.some((code) => business.permisos.includes(code)))) fail('permission_denied', 'No tienes permiso para realizar esta acción.', 403)
+    },
+    // Los productos viven en el estado de fase2: se consulta su detalle para decidir si existen.
+    productoExiste(negocioId, productoId) {
+      try {
+        resolverFase2({ method: 'GET', path: `/negocios/${negocioId}/productos/${productoId}/`, body: undefined }, {
+          usuario: account(), usuarios: data.usuarios, vacio: false, autorizar() {},
+        })
+        return true
+      } catch { return false }
+    },
+  })
+  if (archivosProducto.handled) return archivosProducto.value
   const avanzados = resolverProductosAvanzados(method, body, route)
   if (avanzados.handled) return avanzados.value
   const fase2 = resolverFase2({ method, path, body }, {
@@ -256,7 +274,11 @@ function dispatch({ method, path, body }: ApiRequest): unknown {
 export const mockTransport: Transport = {
   async request<T>(request: ApiRequest): Promise<T> {
     await wait(request.signal)
-    try { return structuredClone(dispatch(request)) as T } catch (error) {
+    try {
+      const value = dispatch(request)
+      // Los Blob no son clonables en el entorno de prueba: se entregan tal cual.
+      return (value instanceof Blob ? value : structuredClone(value)) as T
+    } catch (error) {
       if (error instanceof ApiException && error.code === 'csrf_failed') csrf = true
       throw error
     }
