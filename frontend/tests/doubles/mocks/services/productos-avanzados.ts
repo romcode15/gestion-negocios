@@ -14,7 +14,7 @@ const DEFINICIONES: Record<number, Array<Record<string, unknown>>> = {
     },
   ],
   4: [
-    { id: 5, negocio_id: 1, categoria_id: 4, codigo: 'lote_proveedor', etiqueta: 'Lote del proveedor', tipo: 'texto', obligatorio: false, activo: true, opciones: [] },
+    { id: 5, negocio_id: 1, categoria_id: 4, codigo: 'lote_proveedor', etiqueta: 'Lote del proveedor', tipo: 'texto', obligatorio: true, activo: true, opciones: [] },
   ],
 }
 

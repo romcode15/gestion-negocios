@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { isAbortError } from '../../../api/errors'
 import { ErrorMessage } from '../../../components/feedback/Feedback'
 import { SelectField } from '../../../components/ui/SelectField'
@@ -11,6 +11,11 @@ import { listarMarcasOpciones } from '../../marcas/api'
 import type { EstadoAvanzado } from '../avanzados'
 
 interface Opcion { id: number; nombre: string }
+
+export interface CamposAvanzadosRef {
+  // Devuelve los errores de validación local (atributos obligatorios sin valor).
+  validar: () => Record<string, string[]>
+}
 
 interface Props {
   negocioId: number
@@ -25,11 +30,18 @@ interface Props {
   onArchivar: (valor: boolean) => void
 }
 
-export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, errores, mostrarArchivar, bloquearLotes, archivarAnteriores, onCambiar, onArchivar }: Props) {
+function sinValor(valor: string | boolean | undefined): boolean {
+  return valor === undefined || valor === null || valor === ''
+}
+
+export const CamposAvanzados = forwardRef<CamposAvanzadosRef, Props>(function CamposAvanzados(
+  { negocioId, categoriaId, capacidades, valor, errores, mostrarArchivar, bloquearLotes, archivarAnteriores, onCambiar, onArchivar },
+  ref,
+) {
   const [marcas, setMarcas] = useState<Opcion[]>([])
   const [fabricantes, setFabricantes] = useState<Opcion[]>([])
   const [cargadas, setCargadas] = useState<{ categoriaId: number; items: DefinicionAtributo[] } | null>(null)
-  const definiciones = cargadas !== null && cargadas.categoriaId === categoriaId ? cargadas.items : []
+  const definiciones = useMemo(() => (cargadas !== null && cargadas.categoriaId === categoriaId ? cargadas.items : []), [cargadas, categoriaId])
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
 
   useEffect(() => {
@@ -58,6 +70,16 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
       .catch((e) => { if (!isAbortError(e)) setErrorCarga('No se pudieron cargar los atributos de la categoría.') })
     return () => controller.abort()
   }, [negocioId, categoriaId, capacidades.atributos])
+
+  useImperativeHandle(ref, () => ({
+    validar() {
+      const salida: Record<string, string[]> = {}
+      if (!capacidades.atributos) return salida
+      const faltan = definiciones.filter((d) => d.activo && d.obligatorio && sinValor(valor.atributos[d.id]))
+      if (faltan.length > 0) salida.atributos = faltan.map((d) => `Falta el atributo obligatorio ${d.etiqueta}.`)
+      return salida
+    },
+  }), [definiciones, valor.atributos, capacidades.atributos])
 
   const hayCampos = capacidades.marcas || capacidades.fabricantes || capacidades.codigos_barras || capacidades.lotes || capacidades.atributos
   if (!hayCampos) return null
@@ -109,6 +131,17 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
       {capacidades.atributos && definiciones.map((d) => {
         const actual = valor.atributos[d.id]
         const nombre = `atributo-${d.codigo}`
+        const etiqueta = d.obligatorio ? `${d.etiqueta} *` : d.etiqueta
+        if (d.tipo === 'booleano' && d.obligatorio) {
+          return (
+            <SelectField key={d.id} label={etiqueta} name={nombre} value={actual === true ? 'true' : actual === false ? 'false' : ''} errors={[]}
+              onChange={(e) => cambiarAtributo(d.id, e.target.value === '' ? '' : e.target.value === 'true')}>
+              <option value="">Sin valor</option>
+              <option value="true">Sí</option>
+              <option value="false">No</option>
+            </SelectField>
+          )
+        }
         if (d.tipo === 'booleano') {
           return (
             <div className="field" key={d.id}>
@@ -122,7 +155,7 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
         }
         if (d.tipo === 'seleccion') {
           return (
-            <SelectField key={d.id} label={d.etiqueta} name={nombre} value={typeof actual === 'string' ? actual : ''} errors={[]}
+            <SelectField key={d.id} label={etiqueta} name={nombre} value={typeof actual === 'string' ? actual : ''} errors={[]}
               onChange={(e) => cambiarAtributo(d.id, e.target.value)}>
               <option value="">Sin valor</option>
               {d.opciones.filter((o) => o.activo).map((o) => <option key={o.codigo} value={o.codigo}>{o.etiqueta}</option>)}
@@ -130,7 +163,7 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
           )
         }
         return (
-          <TextField key={d.id} label={d.etiqueta} name={nombre} value={typeof actual === 'string' ? actual : ''} errors={[]}
+          <TextField key={d.id} label={etiqueta} name={nombre} value={typeof actual === 'string' ? actual : ''} errors={[]}
             inputMode={d.tipo === 'decimal' ? 'decimal' : undefined} autoComplete="off"
             onChange={(e) => cambiarAtributo(d.id, e.target.value)} />
         )
@@ -147,4 +180,4 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
       )}
     </section>
   )
-}
+})

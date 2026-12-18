@@ -10,6 +10,7 @@ import { actualizarProducto, crearProducto } from '../api'
 import type { ActualizarProductoSolicitud, Producto, Unidad } from '../types'
 import { normalizarSku, validarProducto } from '../validacion'
 import { CamposAvanzados } from './CamposAvanzados'
+import type { CamposAvanzadosRef } from './CamposAvanzados'
 import { payloadAvanzado, valoresAvanzadosIniciales } from '../avanzados'
 import type { EstadoAvanzado } from '../avanzados'
 import { SelectorCategoria } from './SelectorCategoria'
@@ -39,6 +40,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
   const [pending, setPending] = useState(false)
   const enviando = useRef(false)
   const controller = useRef<AbortController | null>(null)
+  const avanzadoRef = useRef<CamposAvanzadosRef>(null)
   const contenedor = useRef<HTMLDivElement>(null)
   const cambiaCategoria = inicial !== null && categoriaId !== inicial.categoria_id
   const mostrarArchivar = cambiaCategoria && (inicial?.atributos.length ?? 0) > 0
@@ -66,7 +68,9 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
     const invalidos = validarProducto({
       categoria_id: categoriaId, sku, nombre, descripcion, unidad, precio_venta: precio, stock_minimo: minimo,
     })
-    if (Object.keys(invalidos).length > 0) { setErrores(invalidos); return }
+    const faltantes = avanzadoRef.current?.validar() ?? {}
+    const todos = { ...invalidos, ...faltantes }
+    if (Object.keys(todos).length > 0) { setErrores(todos); return }
     setErrores({})
 
     const datos = {
@@ -171,6 +175,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
         )}
         {capacidades && categoriaId !== null && (
           <CamposAvanzados
+            ref={avanzadoRef}
             negocioId={negocioId ?? 0}
             categoriaId={categoriaId}
             capacidades={capacidades}

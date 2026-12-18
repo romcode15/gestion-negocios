@@ -156,13 +156,19 @@ try {
   assert.equal(campo('archivar_atributos_anteriores'), null, 'Sin cambio de categoría no aparece archivar.')
   await elegirCategoria('4')
   assert.ok(campo('archivar_atributos_anteriores'), 'Al cambiar de categoría con atributos debe ofrecerse archivar.')
+  assert.match(dialogo().textContent, /Lote del proveedor \*/, 'El obligatorio se marca con asterisco.')
+  const patchesAntes = avanzados.escriturasDeProductos().filter((e) => e.metodo === 'PATCH').length
+  await enviar()
+  assert.match(dialogo().textContent, /Falta el atributo obligatorio Lote del proveedor\./, 'Sin el obligatorio el formulario avisa.')
+  assert.equal(avanzados.escriturasDeProductos().filter((e) => e.metodo === 'PATCH').length, patchesAntes, 'Sin el obligatorio no se envía nada.')
+  await escribir(campo('atributo-lote_proveedor'), 'L-1')
   await marcar(campo('archivar_atributos_anteriores'))
   await enviar()
   const cambio = ultima(avanzados, 'PATCH').body
   assert.equal(cambio.categoria_id, 4)
   assert.ok(!('control_lotes' in cambio) && !('control_vencimiento' in cambio), 'La edición no debe enviar control de lotes.')
   assert.equal(cambio.archivar_atributos_anteriores, true)
-  assert.deepEqual(cambio.atributos ?? [], [], 'Los atributos de la categoría anterior no deben enviarse a la nueva.')
+  assert.deepEqual(cambio.atributos, [{ atributo_id: 5, valor: 'L-1' }], 'Solo se envían los atributos de la categoría nueva.')
   console.log('OK cambio de categoría: se ofrece archivar y no se envían atributos de la categoría anterior.')
 
   // --- 5. Cambio de negocio: el formulario no conserva datos ni IDs del negocio anterior ---
@@ -193,6 +199,26 @@ try {
   // Sin categoría elegida los campos avanzados no aparecen; si aparece la marca, no debe tener valor.
   assert.ok(!campo('marca_id') || campo('marca_id').value === '', 'Ninguna marca del negocio anterior debe quedar seleccionada.')
   console.log('OK cambio de negocio: el formulario se reinicia y no conserva datos ni marca del negocio anterior.')
+
+  // --- 6. Lectura guardada: un producto con valores avanzados los muestra al abrirlo ---
+  const esperar = async (check) => { for (let i = 0; i < 25 && !check(); i++) await flush() }
+  avanzados.configurarCapacidadesProductos(1, { marcas: true, codigos_barras: true, atributos: true })
+  const guardado = {
+    id: 12, negocio_id: 1, categoria_id: 1, categoria_nombre: 'Alimentos', sku: 'LEC-1', nombre: 'Leído', descripcion: '',
+    unidad: 'unidad', precio_venta: '2.00', stock_minimo: '0.000', activo: true, marca_id: Number(marcaNegocioUno.value),
+    fabricante_id: null, codigo_barras: '0012', control_lotes: false, control_vencimiento: false,
+    atributos: [{ atributo_id: 4, valor: 'azul' }], atributos_archivados: [], atributos_faltantes: [],
+  }
+  await montar(guardado)
+  await esperar(() => campo('atributo-color') && campo('marca_id') && [...campo('marca_id').options].some((o) => o.value === marcaNegocioUno.value))
+  assert.equal(campo('marca_id').value, marcaNegocioUno.value, 'La marca guardada se muestra al abrir.')
+  assert.equal(campo('codigo_barras').value, '0012', 'El código de barras guardado conserva los ceros.')
+  assert.equal(campo('atributo-color').value, 'azul', 'El atributo guardado se muestra con su valor.')
+  avanzados.configurarCapacidadesProductos(1, { marcas: false, fabricantes: false, codigos_barras: false, lotes: false, vencimientos: false, atributos: false })
+  await montar(guardado)
+  await flush()
+  assert.doesNotMatch(dialogo().textContent, /Datos avanzados/, 'Con capacidades apagadas no se muestran los datos guardados.')
+  console.log('OK lectura guardada: al abrir un producto se muestran sus valores avanzados y, con capacidad apagada, no aparecen.')
 } finally {
   await act(async () => root.unmount())
   await server.close()
