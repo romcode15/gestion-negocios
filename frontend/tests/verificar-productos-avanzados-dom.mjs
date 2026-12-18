@@ -51,6 +51,7 @@ try {
   const { SessionContext } = await load('app/providers/SessionContext.ts')
   const { crearSessionStore } = await load('app/providers/sessionStore.ts')
   const { FormularioProducto } = await load('features/productos/components/FormularioProducto.tsx')
+  const { ProductoModal } = await load('features/productos/components/ProductoModal.tsx')
 
   transport.reiniciarMocks()
   transport.configurarMocks({ latencia: 0 })
@@ -151,6 +152,7 @@ try {
   // --- 4. Cambio de categoría: no se envían atributos de la categoría anterior y se puede archivar ---
   avanzados.configurarCapacidadesProductos(1, { atributos: true })
   await montar(avanzadoPrueba)
+  assert.ok(campo('control_lotes').disabled, 'En edición el control de lotes no se puede cambiar.')
   assert.equal(campo('archivar_atributos_anteriores'), null, 'Sin cambio de categoría no aparece archivar.')
   await elegirCategoria('4')
   assert.ok(campo('archivar_atributos_anteriores'), 'Al cambiar de categoría con atributos debe ofrecerse archivar.')
@@ -158,9 +160,39 @@ try {
   await enviar()
   const cambio = ultima(avanzados, 'PATCH').body
   assert.equal(cambio.categoria_id, 4)
+  assert.ok(!('control_lotes' in cambio) && !('control_vencimiento' in cambio), 'La edición no debe enviar control de lotes.')
   assert.equal(cambio.archivar_atributos_anteriores, true)
   assert.deepEqual(cambio.atributos ?? [], [], 'Los atributos de la categoría anterior no deben enviarse a la nueva.')
   console.log('OK cambio de categoría: se ofrece archivar y no se envían atributos de la categoría anterior.')
+
+  // --- 5. Cambio de negocio: el formulario no conserva datos ni IDs del negocio anterior ---
+  const sesionDos = {
+    usuario: { id: 1, username: 'admin_tienda', is_active: true }, permisos_globales: [],
+    negocios: [1, 2].map((id) => ({ id, nombre: 'Negocio ' + id, rol_id: id, permisos: ['listar_categorias', 'listar_productos', 'crear_producto', 'editar_producto'] })),
+  }
+  const storeNegocios = crearSessionStore({ obtenerSesion: async () => sesionDos, iniciarSesion: async () => sesionDos, cerrarSesion: async () => {} })
+  await act(async () => { await storeNegocios.restaurar() })
+  function ProveedorNegocios({ children }) {
+    const state = React.useSyncExternalStore(storeNegocios.subscribe, storeNegocios.getSnapshot, storeNegocios.getSnapshot)
+    return h(SessionContext.Provider, { value: { ...state, store: storeNegocios } }, children)
+  }
+  avanzados.configurarCapacidadesProductos(1, { marcas: true })
+  avanzados.configurarCapacidadesProductos(2, { marcas: true })
+  await act(async () => root.render(h(ProveedorNegocios, null, h(ProductoModal, { estado: { modo: 'crear' }, onClose: () => {}, onGuardado: () => {} }))))
+  await flush()
+  await elegirCategoria('1')
+  await escribir(campo('sku'), 'NEG-1')
+  await escribir(campo('nombre'), 'Del negocio uno')
+  const marcaNegocioUno = [...campo('marca_id').options].find((o) => o.textContent === 'Ferro Norte')
+  assert.ok(marcaNegocioUno, 'La marca del negocio 1 debe estar disponible antes del cambio.')
+  await escribir(campo('marca_id'), marcaNegocioUno.value, true)
+  await act(async () => storeNegocios.cambiarNegocio(2))
+  await flush()
+  assert.equal(campo('sku').value, '', 'Al cambiar de negocio el SKU no debe conservarse.')
+  assert.equal(campo('nombre').value, '', 'Al cambiar de negocio el nombre no debe conservarse.')
+  // Sin categoría elegida los campos avanzados no aparecen; si aparece la marca, no debe tener valor.
+  assert.ok(!campo('marca_id') || campo('marca_id').value === '', 'Ninguna marca del negocio anterior debe quedar seleccionada.')
+  console.log('OK cambio de negocio: el formulario se reinicia y no conserva datos ni marca del negocio anterior.')
 } finally {
   await act(async () => root.unmount())
   await server.close()

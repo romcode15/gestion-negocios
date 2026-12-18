@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useSesion } from '../../../app/providers/SessionContext'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
 import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
@@ -16,9 +17,12 @@ interface Props {
   onGuardado: (producto: Producto) => void
 }
 
+// La key incluye el negocio: al cambiar de negocio el formulario se monta de nuevo
+// y no conserva datos ni IDs (marca, fabricante, atributos) del negocio anterior.
 export function ProductoModal({ estado, onClose, onGuardado }: Props) {
-  if (estado.modo === 'crear') return <FormularioProducto inicial={null} onClose={onClose} onGuardado={onGuardado} />
-  return <EditarProducto id={estado.id} onClose={onClose} onGuardado={onGuardado} />
+  const { negocioId } = useSesion()
+  if (estado.modo === 'crear') return <FormularioProducto key={`crear-${negocioId}`} inicial={null} onClose={onClose} onGuardado={onGuardado} />
+  return <EditarProducto key={`editar-${negocioId}-${estado.id}`} id={estado.id} onClose={onClose} onGuardado={onGuardado} />
 }
 
 function EditarProducto({ id, onClose, onGuardado }: { id: number } & Omit<Props, 'estado'>) {

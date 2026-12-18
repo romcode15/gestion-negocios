@@ -95,6 +95,8 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
       const registro = cambios as Record<string, unknown>
       const actual = inicial as unknown as Record<string, unknown>
       for (const [clave, valorNuevo] of Object.entries(avanzadoPayload)) {
+        // El control de lotes solo se define al crear: no se edita con PATCH.
+        if (clave === 'control_lotes' || clave === 'control_vencimiento') continue
         if (clave === 'atributos' || valorNuevo !== actual[clave]) registro[clave] = valorNuevo
       }
       if (mostrarArchivar && archivarAnteriores) cambios.archivar_atributos_anteriores = true
@@ -175,6 +177,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
             valor={avanzado}
             errores={errores}
             mostrarArchivar={mostrarArchivar}
+            bloquearLotes={inicial !== null}
             archivarAnteriores={archivarAnteriores}
             onCambiar={(parcial) => setAvanzado((actual) => ({ ...actual, ...parcial }))}
             onArchivar={setArchivarAnteriores}

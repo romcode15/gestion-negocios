@@ -19,12 +19,13 @@ interface Props {
   valor: EstadoAvanzado
   errores: Record<string, string[]>
   mostrarArchivar: boolean
+  bloquearLotes: boolean
   archivarAnteriores: boolean
   onCambiar: (parcial: Partial<EstadoAvanzado>) => void
   onArchivar: (valor: boolean) => void
 }
 
-export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, errores, mostrarArchivar, archivarAnteriores, onCambiar, onArchivar }: Props) {
+export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, errores, mostrarArchivar, bloquearLotes, archivarAnteriores, onCambiar, onArchivar }: Props) {
   const [marcas, setMarcas] = useState<Opcion[]>([])
   const [fabricantes, setFabricantes] = useState<Opcion[]>([])
   const [cargadas, setCargadas] = useState<{ categoriaId: number; items: DefinicionAtributo[] } | null>(null)
@@ -89,16 +90,17 @@ export function CamposAvanzados({ negocioId, categoriaId, capacidades, valor, er
       {capacidades.lotes && (
         <div className="field">
           <label>
-            <input type="checkbox" name="control_lotes" checked={valor.controlLotes}
+            <input type="checkbox" name="control_lotes" checked={valor.controlLotes} disabled={bloquearLotes}
               onChange={(e) => onCambiar({ controlLotes: e.target.checked, controlVencimiento: e.target.checked ? valor.controlVencimiento : false })} />{' '}
             Controla lotes
           </label>
+          {bloquearLotes && <p className="hint">Solo se define al crear el producto.</p>}
         </div>
       )}
       {capacidades.vencimientos && valor.controlLotes && (
         <div className="field">
           <label>
-            <input type="checkbox" name="control_vencimiento" checked={valor.controlVencimiento}
+            <input type="checkbox" name="control_vencimiento" checked={valor.controlVencimiento} disabled={bloquearLotes}
               onChange={(e) => onCambiar({ controlVencimiento: e.target.checked })} />{' '}
             Controla vencimiento
           </label>
