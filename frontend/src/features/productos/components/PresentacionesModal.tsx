@@ -8,7 +8,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { TextField } from '../../../components/ui/TextField'
 import { useConfiguracionProductos } from '../../configuracion/useConfiguracionProductos'
 import { actualizarPresentacion, crearPresentacion, listarPresentaciones } from '../api'
-import type { CrearPresentacionSolicitud, Presentacion } from '../presentaciones'
+import type { ActualizarPresentacionSolicitud, CrearPresentacionSolicitud, Presentacion } from '../presentaciones'
 import { cambiosPresentacion, solicitudPresentacion, textoEquivalencia, validarPresentacion } from '../presentacionesValidacion'
 import type { FormPresentacion } from '../presentacionesValidacion'
 import type { Producto } from '../types'
@@ -30,6 +30,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
   const [refresco, setRefresco] = useState(0)
   const [edicion, setEdicion] = useState<{ presentacion: Presentacion | null } | null>(null)
   const [form, setForm] = useState<FormPresentacion>(VACIO)
+  const [activa, setActiva] = useState(true)
   const [errores, setErrores] = useState<Record<string, string[]>>({})
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<string | null>(null)
@@ -67,6 +68,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
   function abrirCrear() {
     setEdicion({ presentacion: null })
     setForm(VACIO)
+    setActiva(true)
     setErrores({})
     setErrorGeneral(null)
     setMensaje(null)
@@ -75,6 +77,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
   function abrirEditar(p: Presentacion) {
     setEdicion({ presentacion: p })
     setForm({ nombre: p.nombre, factor: p.factor, precio_venta: p.precio_venta, codigo_barras: p.codigo_barras ?? '' })
+    setActiva(p.activo)
     setErrores({})
     setErrorGeneral(null)
     setMensaje(null)
@@ -97,13 +100,12 @@ export function PresentacionesModal({ producto, onClose }: Props) {
     }
     const datos: CrearPresentacionSolicitud = solicitudPresentacion(form)
     const original = edicion.presentacion
-    if (original) {
-      const cambios = cambiosPresentacion(original, datos)
-      if (Object.keys(cambios).length === 0) {
-        setEdicion(null)
-        setMensaje('No hay cambios que guardar.')
-        return
-      }
+    const cambios: ActualizarPresentacionSolicitud = original ? cambiosPresentacion(original, datos) : {}
+    if (original && activa !== original.activo) cambios.activo = activa
+    if (original && Object.keys(cambios).length === 0) {
+      setEdicion(null)
+      setMensaje('No hay cambios que guardar.')
+      return
     }
     enviando.current = true
     setGuardando(true)
@@ -111,7 +113,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
     setErrorGeneral(null)
     try {
       if (original) {
-        await actualizarPresentacion(negocioId, producto.id, original.id, cambiosPresentacion(original, datos))
+        await actualizarPresentacion(negocioId, producto.id, original.id, cambios)
         setMensaje(`Presentación «${datos.nombre}» actualizada.`)
       } else {
         await crearPresentacion(negocioId, producto.id, datos)
@@ -162,6 +164,11 @@ export function PresentacionesModal({ producto, onClose }: Props) {
             onChange={campo('precio_venta')} />
           <TextField label="Código de barras" name="codigo_barras" value={form.codigo_barras} errors={errores.codigo_barras ?? []} autoComplete="off"
             hint="Conserva los ceros iniciales. Vacío = sin código." onChange={campo('codigo_barras')} />
+          {edicion.presentacion && (
+            <label>
+              <input type="checkbox" name="activa" checked={activa} onChange={(e) => setActiva(e.target.checked)} /> Activa
+            </label>
+          )}
           {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
           <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar presentación'}</Button>{' '}
           <Button type="button" onClick={cerrarForm} disabled={guardando}>Cancelar</Button>
