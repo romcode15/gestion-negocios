@@ -7,6 +7,7 @@ import { crearDatosIniciales, globalCodes } from '../data/seed'
 import { reiniciarFase2, resolverFase2 } from './fase2'
 import { resolverFase3 } from './fase3'
 import { reiniciarCatalogos, resolverCatalogos } from './catalogos'
+import { reiniciarProductosAvanzados, resolverProductosAvanzados } from './productos-avanzados'
 
 type Scenario = 'normal' | 'empty' | 'validation_error' | 'invalid_credentials' | 'not_authenticated' | 'permission_denied' | 'csrf_failed' | 'not_found' | 'conflict'
 export const TAMANO_PAGINA = 2
@@ -33,6 +34,7 @@ let scenario: Scenario = 'normal'
 export function reiniciarMocks() {
   reiniciarFase2()
   reiniciarCatalogos()
+  reiniciarProductosAvanzados()
   data = crearDatosIniciales()
   passwords = new Map(data.usuarios.map((u) => [u.username, 'Demo-12345!']))
   userId = null; csrf = false; latency = 150; scenario = 'normal'
@@ -149,6 +151,8 @@ function dispatch({ method, path, body }: ApiRequest): unknown {
     },
   })
   if (fase3.handled) return fase3.value
+  const avanzados = resolverProductosAvanzados(method, body, route)
+  if (avanzados.handled) return avanzados.value
   const fase2 = resolverFase2({ method, path, body }, {
     usuario: account(), usuarios: data.usuarios, vacio: currentScenario === 'empty',
     autorizar(codes, negocioId) {

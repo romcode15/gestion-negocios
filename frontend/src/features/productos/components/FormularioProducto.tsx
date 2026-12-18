@@ -5,9 +5,14 @@ import { ErrorMessage } from '../../../components/feedback/Feedback'
 import { FormModal } from '../../../components/ui/FormModal'
 import { SelectField } from '../../../components/ui/SelectField'
 import { TextField } from '../../../components/ui/TextField'
+import { useConfiguracionProductos } from '../../configuracion/useConfiguracionProductos'
 import { actualizarProducto, crearProducto } from '../api'
 import type { ActualizarProductoSolicitud, Producto, Unidad } from '../types'
 import { normalizarSku, validarProducto } from '../validacion'
+import { CamposAvanzados } from './CamposAvanzados'
+import type { CamposAvanzadosRef } from './CamposAvanzados'
+import { payloadAvanzado, valoresAvanzadosIniciales } from '../avanzados'
+import type { EstadoAvanzado } from '../avanzados'
 import { SelectorCategoria } from './SelectorCategoria'
 
 interface Props {
@@ -18,6 +23,8 @@ interface Props {
 
 export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
   const { negocioId } = useSesion()
+  const configuracion = useConfiguracionProductos()
+  const capacidades = configuracion.data
   const [categoriaId, setCategoriaId] = useState<number | null>(inicial?.categoria_id ?? null)
   const [sku, setSku] = useState(inicial?.sku ?? '')
   const [nombre, setNombre] = useState(inicial?.nombre ?? '')
@@ -26,12 +33,17 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
   const [precio, setPrecio] = useState(inicial?.precio_venta ?? '')
   const [minimo, setMinimo] = useState(inicial?.stock_minimo ?? '0.000')
   const [activo, setActivo] = useState(inicial?.activo ?? true)
+  const [avanzado, setAvanzado] = useState<EstadoAvanzado>(() => valoresAvanzadosIniciales(inicial))
+  const [archivarAnteriores, setArchivarAnteriores] = useState(false)
   const [errores, setErrores] = useState<Record<string, string[]>>({})
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const enviando = useRef(false)
   const controller = useRef<AbortController | null>(null)
+  const avanzadoRef = useRef<CamposAvanzadosRef>(null)
   const contenedor = useRef<HTMLDivElement>(null)
+  const cambiaCategoria = inicial !== null && categoriaId !== inicial.categoria_id
+  const mostrarArchivar = cambiaCategoria && (inicial?.atributos.length ?? 0) > 0
 
   useEffect(() => () => controller.current?.abort(), [])
   useEffect(() => {
@@ -40,13 +52,25 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
     }
   }, [errores])
 
+  // Los atributos pertenecen a una categoría: al cambiarla no se arrastran los
+  // valores de la anterior; si se vuelve a la original se restauran.
+  function cambiarCategoria(id: number | null) {
+    setCategoriaId(id)
+    setAvanzado((actual) => ({
+      ...actual,
+      atributos: id === inicial?.categoria_id ? valoresAvanzadosIniciales(inicial).atributos : {},
+    }))
+  }
+
   async function enviar() {
     if (enviando.current || negocioId === null) return
     setErrorGeneral(null)
     const invalidos = validarProducto({
       categoria_id: categoriaId, sku, nombre, descripcion, unidad, precio_venta: precio, stock_minimo: minimo,
     })
-    if (Object.keys(invalidos).length > 0) { setErrores(invalidos); return }
+    const faltantes = avanzadoRef.current?.validar() ?? {}
+    const todos = { ...invalidos, ...faltantes }
+    if (Object.keys(todos).length > 0) { setErrores(todos); return }
     setErrores({})
 
     const datos = {
@@ -58,6 +82,8 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
       precio_venta: precio.trim(),
       stock_minimo: minimo.trim() || '0',
     }
+    // Solo se envían los campos avanzados de capacidades activas.
+    const avanzadoPayload = payloadAvanzado(avanzado, capacidades ?? null)
 
     let cambios: ActualizarProductoSolicitud | null = null
     if (inicial) {
@@ -70,22 +96,32 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
       if (datos.precio_venta !== inicial.precio_venta) cambios.precio_venta = datos.precio_venta
       if (datos.stock_minimo !== inicial.stock_minimo) cambios.stock_minimo = datos.stock_minimo
       if (activo !== inicial.activo) cambios.activo = activo
+      const registro = cambios as Record<string, unknown>
+      const actual = inicial as unknown as Record<string, unknown>
+      for (const [clave, valorNuevo] of Object.entries(avanzadoPayload)) {
+        // El control de lotes solo se define al crear: no se edita con PATCH.
+        if (clave === 'control_lotes' || clave === 'control_vencimiento') continue
+        if (clave === 'atributos' || valorNuevo !== actual[clave]) registro[clave] = valorNuevo
+      }
+      if (mostrarArchivar && archivarAnteriores) cambios.archivar_atributos_anteriores = true
       if (Object.keys(cambios).length === 0) { onClose(); return }
+    } else {
+      Object.assign(datos, avanzadoPayload)
     }
 
     enviando.current = true
     controller.current?.abort()
-    const actual = new AbortController()
-    controller.current = actual
+    const actualSolicitud = new AbortController()
+    controller.current = actualSolicitud
     setPending(true)
     try {
       const guardado = inicial && cambios
-        ? await actualizarProducto(negocioId, inicial.id, cambios, { signal: actual.signal })
-        : await crearProducto(negocioId, datos, { signal: actual.signal })
-      if (actual.signal.aborted) return
+        ? await actualizarProducto(negocioId, inicial.id, cambios, { signal: actualSolicitud.signal })
+        : await crearProducto(negocioId, datos, { signal: actualSolicitud.signal })
+      if (actualSolicitud.signal.aborted) return
       onGuardado(guardado)
     } catch (error) {
-      if (actual.signal.aborted || isAbortError(error)) return
+      if (actualSolicitud.signal.aborted || isAbortError(error)) return
       if (error instanceof ApiException) {
         setErrores(error.errors ?? {})
         setErrorGeneral(error.detail)
@@ -94,7 +130,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
       }
     } finally {
       enviando.current = false
-      if (!actual.signal.aborted) setPending(false)
+      if (!actualSolicitud.signal.aborted) setPending(false)
     }
   }
 
@@ -115,7 +151,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
         <TextField label="Descripción" name="descripcion" value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)} errors={errores.descripcion ?? []} autoComplete="off" />
         <SelectorCategoria value={categoriaId} nombreActual={inicial?.categoria_nombre}
-          onChange={setCategoriaId} errors={errores.categoria_id} />
+          onChange={cambiarCategoria} errors={errores.categoria_id} />
         <SelectField label="Unidad" name="unidad" value={unidad} errors={errores.unidad}
           onChange={(e) => setUnidad(e.target.value as Unidad)}>
           <option value="unidad">Unidad</option>
@@ -136,6 +172,21 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
             </label>
             {(errores.activo ?? []).map((m) => <p key={m} role="alert">{m}</p>)}
           </div>
+        )}
+        {capacidades && categoriaId !== null && (
+          <CamposAvanzados
+            ref={avanzadoRef}
+            negocioId={negocioId ?? 0}
+            categoriaId={categoriaId}
+            capacidades={capacidades}
+            valor={avanzado}
+            errores={errores}
+            mostrarArchivar={mostrarArchivar}
+            bloquearLotes={inicial !== null}
+            archivarAnteriores={archivarAnteriores}
+            onCambiar={(parcial) => setAvanzado((actual) => ({ ...actual, ...parcial }))}
+            onArchivar={setArchivarAnteriores}
+          />
         )}
         {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
       </div>

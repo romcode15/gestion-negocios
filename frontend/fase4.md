@@ -89,6 +89,16 @@ El alta `crear_producto` no necesita `editar_producto`. La administración poste
 
 No editar `control_lotes` de un producto existente mediante PATCH; enlazar transición. En alta nueva puede indicarse control inicial porque todavía no hay saldo. Los datos ocultos por capacidad apagada se omiten en PATCH, no se envían null para borrarlos.
 
+### Implementación de #137: campos avanzados del producto
+
+- Los campos avanzados (marca, fabricante, código de barras, control de lotes y vencimiento, atributos de la categoría) aparecen solo si la capacidad está activa en la configuración del negocio (`useConfiguracionProductos`).
+- Se envían solo los campos de capacidades activas. Un campo oculto nunca viaja como `null` ni con un ID de otro negocio.
+- Atributos: se envían los valores con dato; `false` se envía, valores vacíos no. Al cambiar de categoría, los valores de la categoría anterior se descartan y, si el producto ya tenía atributos, aparece la casilla para archivarlos (`archivar_atributos_anteriores`). Si se vuelve a la categoría original, se restauran.
+- Edición: el control de lotes y de vencimiento se muestra deshabilitado y no se envía por PATCH; solo se define al crear.
+- Cambio de negocio: el modal se monta con una `key` que incluye el negocio, así que no quedan SKU, marca, atributos ni respuestas del negocio anterior.
+- Errores: el mensaje de atributos que devuelve el servidor se muestra junto a los campos y no se pierden los datos escritos.
+- Pruebas: `npm run test:productos-avanzados` (sin capacidades, con capacidades, error de atributos, cambio de categoría, cambio de negocio).
+
 ## Inventario y lotes · Kelvin
 
 Ampliar modales F2. Cantidad de entrada/salida es de la presentación/unidad de operación; distribución de lotes siempre en base, indicada en cada campo. Enviar configuración/unidad esperadas y, con presentación, factor esperado: un saldo sin cambios no garantiza que el factor siga igual. La API confirma conversión. Ajuste captura objetivo en base, no delta, y los objetivos de lotes modificados; los otros lotes conservan saldo.
