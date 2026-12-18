@@ -41,7 +41,8 @@
     "test:ventas-confirmacion-dom": "node tests/verificar-ventas-confirmacion-dom.mjs",
     "test:http-fase4": "node tests/verificar-http-fase4.mjs",
     "test:formularios-configurables": "node tests/verificar-formularios-configurables.mjs",
-    "test:configuracion": "node tests/verificar-configuracion.mjs"
+    "test:configuracion": "node tests/verificar-configuracion.mjs",
+    "test:catalogos": "node tests/verificar-catalogos-dom.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

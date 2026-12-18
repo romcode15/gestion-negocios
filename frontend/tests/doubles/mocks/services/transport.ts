@@ -6,6 +6,7 @@ import type { Pagina } from '../../../../src/api/types'
 import { crearDatosIniciales, globalCodes } from '../data/seed'
 import { reiniciarFase2, resolverFase2 } from './fase2'
 import { resolverFase3 } from './fase3'
+import { reiniciarCatalogos, resolverCatalogos } from './catalogos'
 
 type Scenario = 'normal' | 'empty' | 'validation_error' | 'invalid_credentials' | 'not_authenticated' | 'permission_denied' | 'csrf_failed' | 'not_found' | 'conflict'
 export const TAMANO_PAGINA = 2
@@ -31,6 +32,7 @@ let latency = 150
 let scenario: Scenario = 'normal'
 export function reiniciarMocks() {
   reiniciarFase2()
+  reiniciarCatalogos()
   data = crearDatosIniciales()
   passwords = new Map(data.usuarios.map((u) => [u.username, 'Demo-12345!']))
   userId = null; csrf = false; latency = 150; scenario = 'normal'
@@ -155,6 +157,13 @@ function dispatch({ method, path, body }: ApiRequest): unknown {
     },
   })
   if (fase2.handled) return fase2.value
+  const catalogos = resolverCatalogos(method, body, route, {
+    autorizar(codes, negocioId) {
+      const business = session().negocios.find((n) => n.id === negocioId)
+      if (!business || (codes.length > 0 && !codes.some((code) => business.permisos.includes(code)))) fail('permission_denied', 'No tienes permiso para realizar esta acción.', 403)
+    },
+  })
+  if (catalogos.handled) return catalogos.value
   const list = <T,>(items: T[]) => page(currentScenario === 'empty' ? [] : items, route, pageNumber)
   if (route === '/plataforma/usuarios/') {
     authorize(method === 'GET' ? 'listar_usuarios' : 'crear_usuario')

@@ -6,6 +6,8 @@ import { TextField } from '../../../components/ui/TextField'
 import { CategoriaModal } from '../components/CategoriaModal'
 import type { ModoModal } from '../components/CategoriaModal'
 import { ListaCategorias } from '../components/ListaCategorias'
+import { AtributosCategoria } from '../components/AtributosCategoria'
+import type { Categoria } from '../types'
 
 export function CategoriasPage() {
   const { negocioId } = useSesion()
@@ -29,8 +31,11 @@ function CategoriasNegocio() {
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [idTexto, setIdTexto] = useState('')
   const [errorId, setErrorId] = useState<string[]>([])
+  const [atributosDe, setAtributosDe] = useState<Categoria | null>(null)
 
   if (!puedeListar && !puedeCrear && !puedeEditar) return <AccessDenied />
+  // listar_categorias o editar_categoria permiten consultar atributos; solo editar_categoria los cambia.
+  const puedeVerAtributos = puedeListar || puedeEditar
 
   function abrirPorId(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -55,7 +60,8 @@ function CategoriasNegocio() {
 
       {puedeListar
         ? <ListaCategorias refresco={refresco}
-            onEditar={puedeEditar ? (c) => { setMensaje(null); setModal({ modo: 'editar', id: c.id }) } : null} />
+            onEditar={puedeEditar ? (c) => { setMensaje(null); setModal({ modo: 'editar', id: c.id }) } : null}
+            onAtributos={puedeVerAtributos ? (c) => { setMensaje(null); setAtributosDe(c) } : null} />
         : puedeEditar && (
           <form onSubmit={abrirPorId}>
             <p>No tienes permiso para listar categorías. Puedes editar una categoría si conoces su ID.</p>
@@ -64,6 +70,15 @@ function CategoriasNegocio() {
             <Button type="submit">Abrir categoría</Button>
           </form>
         )}
+
+      {atributosDe && (
+        <AtributosCategoria
+          key={atributosDe.id}
+          categoria={atributosDe}
+          puedeEditar={puedeEditar}
+          onClose={() => setAtributosDe(null)}
+        />
+      )}
 
       {modal && (
         <CategoriaModal

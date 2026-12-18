@@ -4,8 +4,9 @@ import type { Permiso, Rol } from '../../../../src/features/roles/types'
 import type { Membresia } from '../../../../src/features/membresias/types'
 import { permisosFase2 } from './fase2'
 import { permisosFase3 } from './fase3'
+import { permisosCatalogos } from './catalogos'
 export const globalCodes = ['listar_negocios', 'crear_negocio', 'listar_usuarios', 'crear_usuario']
-export const businessCodes = ['listar_roles', 'crear_rol', 'listar_membresias', 'crear_membresia', 'asignar_rol', ...permisosFase2, ...permisosFase3]
+export const businessCodes = ['listar_roles', 'crear_rol', 'listar_membresias', 'crear_membresia', 'asignar_rol', ...permisosFase2, ...permisosCatalogos, ...permisosFase3]
 export function crearDatosIniciales() {
   const usuarios: Usuario[] = ['plataforma', 'admin_tienda', 'admin_ferreteria', 'compartido', 'existente', 'inactivo'].map((username, index) => ({ id: index + 1, username, is_active: username !== 'inactivo' }))
   const negocios: Negocio[] = [
