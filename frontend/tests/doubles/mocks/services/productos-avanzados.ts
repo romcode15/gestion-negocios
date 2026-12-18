@@ -18,6 +18,17 @@ const DEFINICIONES: Record<number, Array<Record<string, unknown>>> = {
   ],
 }
 
+interface PresentacionMock { id: number; negocio_id: number; producto_id: number; nombre: string; factor: string; precio_venta: string; codigo_barras: string | null; activo: boolean; usada: boolean }
+const presentacionesSemilla = (): PresentacionMock[] => [
+  { id: 1, negocio_id: 1, producto_id: 1, nombre: 'Caja', factor: '12', precio_venta: '20.00', codigo_barras: '7701', activo: true, usada: true },
+]
+let presentaciones: PresentacionMock[] = presentacionesSemilla()
+const escriturasPresentaciones: Array<{ metodo: string; ruta: string; body: unknown }> = []
+
+export function escriturasDePresentaciones() {
+  return escriturasPresentaciones.map((e) => ({ ...e }))
+}
+
 const porNegocio = new Map<number, Record<string, boolean>>()
 const escrituras: Array<{ metodo: string; ruta: string; body: unknown }> = []
 let errorAtributos: string | null = null
@@ -29,6 +40,8 @@ function capacidades(negocioId: number): Record<string, boolean> {
 export function reiniciarProductosAvanzados() {
   porNegocio.clear()
   escrituras.length = 0
+  presentaciones = presentacionesSemilla()
+  escriturasPresentaciones.length = 0
   errorAtributos = null
 }
 
@@ -46,6 +59,40 @@ export function escriturasDeProductos() {
 }
 
 export function resolverProductosAvanzados(method: string, body: unknown, pathname: string): { handled: boolean; value?: unknown } {
+  const pres = pathname.match(/^\/negocios\/(\d+)\/productos\/(\d+)\/presentaciones\/(?:(\d+)\/)?$/)
+  if (pres) {
+    const negocioId = Number(pres[1])
+    const productoId = Number(pres[2])
+    const presId = pres[3] ? Number(pres[3]) : null
+    const delNegocio = presentaciones.filter((p) => p.negocio_id === negocioId && p.producto_id === productoId)
+    if (method === 'GET' && presId === null) return { handled: true, value: { count: delNegocio.length, next: null, previous: null, results: delNegocio } }
+    if (method === 'GET') {
+      const encontrada = delNegocio.find((p) => p.id === presId)
+      if (!encontrada) throw new ApiException('not_found', 'La presentación no existe.', {}, 404)
+      return { handled: true, value: encontrada }
+    }
+    if (method === 'POST' || method === 'PATCH') {
+      escriturasPresentaciones.push({ metodo: method, ruta: pathname, body: structuredClone(body ?? null) })
+      const datos = (body ?? {}) as Partial<PresentacionMock>
+      const codigo = datos.codigo_barras
+      if (typeof codigo === 'string' && presentaciones.some((p) => p.negocio_id === negocioId && p.codigo_barras === codigo && p.id !== presId)) {
+        throw new ApiException('validation_error', 'Revisa los campos indicados.', { codigo_barras: ['Ese código de barras ya existe en este negocio.'] }, 400)
+      }
+      if (method === 'POST') {
+        const nueva: PresentacionMock = { id: Math.max(0, ...presentaciones.map((p) => p.id)) + 1, negocio_id: negocioId, producto_id: productoId, nombre: String(datos.nombre), factor: String(datos.factor), precio_venta: String(datos.precio_venta), codigo_barras: (datos.codigo_barras as string | null | undefined) ?? null, activo: true, usada: false }
+        presentaciones.push(nueva)
+        return { handled: true, value: nueva }
+      }
+      const actual = delNegocio.find((p) => p.id === presId)
+      if (!actual) throw new ApiException('not_found', 'La presentación no existe.', {}, 404)
+      if ('factor' in datos && actual.usada && datos.factor !== actual.factor) {
+        throw new ApiException('conflict', 'El factor de esta presentación ya se usó y no puede cambiar.', {}, 409)
+      }
+      Object.assign(actual, datos)
+      return { handled: true, value: actual }
+    }
+  }
+
   const cfg = pathname.match(/^\/negocios\/(\d+)\/configuracion\/productos\/$/)
   // Solo responde si la prueba configuró el negocio; sin eso la ruta sigue sin existir, como antes.
   if (cfg && method === 'GET' && porNegocio.has(Number(cfg[1]))) {

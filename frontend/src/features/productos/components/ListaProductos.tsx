@@ -15,10 +15,11 @@ type EstadoFiltro = '' | 'true' | 'false'
 
 interface Props {
   onEditar: ((producto: Producto) => void) | null
+  onPresentaciones?: ((producto: Producto) => void) | null
   refresco?: number
 }
 
-export function ListaProductos({ onEditar, refresco = 0 }: Props) {
+export function ListaProductos({ onEditar, onPresentaciones = null, refresco = 0 }: Props) {
   const [page, setPage] = useState(1)
   const [busqueda, setBusqueda] = useState('')
   const [categoriaTexto, setCategoriaTexto] = useState('')
@@ -91,12 +92,15 @@ export function ListaProductos({ onEditar, refresco = 0 }: Props) {
           { key: 'precio', header: 'Precio', render: (p) => p.precio_venta },
           { key: 'minimo', header: 'Mínimo', render: (p) => p.stock_minimo },
           { key: 'estado', header: 'Estado', render: (p) => (p.activo ? 'Activo' : 'Inactivo') },
-          ...(onEditar
+          ...(onEditar || onPresentaciones
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (p: Producto) => (
-                  <Button type="button" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`}>Editar</Button>
+                  <>
+                    {onEditar && <Button type="button" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`}>Editar</Button>}
+                    {onPresentaciones && <Button type="button" onClick={() => onPresentaciones(p)} aria-label={`Presentaciones de ${p.nombre}`}>Presentaciones</Button>}
+                  </>
                 ),
               }]
             : []),
