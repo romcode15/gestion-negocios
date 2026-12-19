@@ -16,13 +16,18 @@ type EstadoFiltro = '' | 'true' | 'false'
 interface Props {
   onEditar: ((producto: Producto) => void) | null
   onPresentaciones?: ((producto: Producto) => void) | null
+  onFicha?: ((producto: Producto) => void) | null
   refresco?: number
 }
 
-export function ListaProductos({ onEditar, onPresentaciones = null, refresco = 0 }: Props) {
+export function ListaProductos({ onEditar, onPresentaciones = null, onFicha = null, refresco = 0 }: Props) {
   const [page, setPage] = useState(1)
   const [busqueda, setBusqueda] = useState('')
   const [categoriaTexto, setCategoriaTexto] = useState('')
+  const [marcaTexto, setMarcaTexto] = useState('')
+  const [fabricanteTexto, setFabricanteTexto] = useState('')
+  const [codigoBarras, setCodigoBarras] = useState('')
+  const [errorIds, setErrorIds] = useState<{ marca_id?: string[]; fabricante_id?: string[] }>({})
   const [estado, setEstado] = useState<EstadoFiltro>('')
   const [errorCategoria, setErrorCategoria] = useState<string[]>([])
   const [filtros, setFiltros] = useState<FiltrosProductos>({})
@@ -48,11 +53,25 @@ export function ListaProductos({ onEditar, onPresentaciones = null, refresco = 0
     const s = busqueda.trim()
     if (s) f.search = s
     const c = categoriaTexto.trim()
-    if (c) {
-      if (!/^[1-9]\d*$/.test(c)) { setErrorCategoria(['Usa un ID entero positivo.']); return }
-      f.categoria_id = Number(c)
+    const marca = marcaTexto.trim(), fabricante = fabricanteTexto.trim()
+    const enteroPositivo = (t: string) => /^[1-9]\d*$/.test(t)
+    const errores = {
+      categoria: c !== '' && !enteroPositivo(c),
+      marca: marca !== '' && !enteroPositivo(marca),
+      fabricante: fabricante !== '' && !enteroPositivo(fabricante),
     }
+    if (errores.categoria || errores.marca || errores.fabricante) {
+      setErrorCategoria(errores.categoria ? ['Usa un ID entero positivo.'] : [])
+      setErrorIds({ marca_id: errores.marca ? ['Usa un ID entero positivo.'] : undefined, fabricante_id: errores.fabricante ? ['Usa un ID entero positivo.'] : undefined })
+      return
+    }
+    if (c) f.categoria_id = Number(c)
+    if (marca) f.marca_id = Number(marca)
+    if (fabricante) f.fabricante_id = Number(fabricante)
+    const barras = codigoBarras.trim()
+    if (barras) f.codigo_barras = barras
     setErrorCategoria([])
+    setErrorIds({})
     if (estado) f.activo = estado === 'true'
     setFiltros(f)
     setPage(1)
@@ -65,6 +84,12 @@ export function ListaProductos({ onEditar, onPresentaciones = null, refresco = 0
           onChange={(e) => setBusqueda(e.target.value)} maxLength={150} autoComplete="off" />
         <TextField label="ID de categoría" name="categoria_id" inputMode="numeric" value={categoriaTexto}
           onChange={(e) => setCategoriaTexto(e.target.value)} errors={errorCategoria} autoComplete="off" />
+        <TextField label="ID de marca" name="marca_id" inputMode="numeric" value={marcaTexto}
+          onChange={(e) => setMarcaTexto(e.target.value)} errors={errorIds.marca_id} autoComplete="off" />
+        <TextField label="ID de fabricante" name="fabricante_id" inputMode="numeric" value={fabricanteTexto}
+          onChange={(e) => setFabricanteTexto(e.target.value)} errors={errorIds.fabricante_id} autoComplete="off" />
+        <TextField label="Código de barras" name="codigo_barras" value={codigoBarras}
+          onChange={(e) => setCodigoBarras(e.target.value)} maxLength={64} autoComplete="off" />
         <SelectField label="Estado" name="activo" value={estado} onChange={(e) => setEstado(e.target.value as EstadoFiltro)}>
           <option value="">Todos</option>
           <option value="true">Activos</option>
@@ -92,12 +117,13 @@ export function ListaProductos({ onEditar, onPresentaciones = null, refresco = 0
           { key: 'precio', header: 'Precio', render: (p) => p.precio_venta },
           { key: 'minimo', header: 'Mínimo', render: (p) => p.stock_minimo },
           { key: 'estado', header: 'Estado', render: (p) => (p.activo ? 'Activo' : 'Inactivo') },
-          ...(onEditar || onPresentaciones
+          ...(onEditar || onPresentaciones || onFicha
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (p: Producto) => (
                   <>
+                    {onFicha && <Button type="button" onClick={() => onFicha(p)} aria-label={`Ficha de ${p.nombre}`}>Ficha</Button>}
                     {onEditar && <Button type="button" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`}>Editar</Button>}
                     {onPresentaciones && <Button type="button" onClick={() => onPresentaciones(p)} aria-label={`Presentaciones de ${p.nombre}`}>Presentaciones</Button>}
                   </>

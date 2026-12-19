@@ -108,6 +108,16 @@ No editar `control_lotes` de un producto existente mediante PATCH; enlazar trans
 - Códigos de barras como texto que conserva ceros iniciales; vacío envía `null`. Un código repetido en el negocio se muestra junto al campo.
 - Pruebas: `npm run test:productos-avanzados`, escenario de presentaciones.
 
+### Implementación de #139: ficha, archivos privados y filtros
+
+- Ficha por producto (botón «Ficha» en la lista) con datos básicos, opcionales (marca, fabricante, código de barras), control por lote en solo lectura, atributos (los archivados siguen visibles como solo lectura) y presentaciones en solo lectura.
+- Archivos privados con el cliente compartido de F1: subida como `multipart` con `clave_operacion` UUID (al reintentar la misma carga se reutiliza la clave; otro archivo genera una nueva), vista previa y descarga mediante una URL temporal creada desde un Blob, y baja/reactivación lógica con PATCH de `activo`.
+- Validación local antes de enviar: JPEG, PNG o WebP de hasta 5 MiB para imagen; PDF de hasta 10 MiB para documento. El servidor revalida todo. Los tipos ofrecidos dependen de las capacidades `imagenes` y `documentos`.
+- Las URLs temporales se liberan al cerrar la ficha, al desmontar el panel y al cambiar de negocio (el panel se recrea por negocio y producto).
+- Filtros de la lista: ID de marca, ID de fabricante y código de barras, además de texto, categoría y estado. Los IDs se validan en el cliente y el backend (B8) aplica el filtro.
+- Pruebas: `npm run test:ficha-archivos` cubre validación local, subida, vista previa, baja/reactivación, errores de archivo inválido, idempotencia por clave (misma clave y contenido devuelve el original; otro contenido responde 409), liberación de URLs, filtros inválidos y el botón Ficha.
+- Pendiente de verificación fuera de este entorno: `verificar_postgres.py --integracion-frontend --seed-desarrollo` y `verificar_swagger.mjs` contra Django/PostgreSQL real.
+
 ## Inventario y lotes · Kelvin
 
 Ampliar modales F2. Cantidad de entrada/salida es de la presentación/unidad de operación; distribución de lotes siempre en base, indicada en cada campo. Enviar configuración/unidad esperadas y, con presentación, factor esperado: un saldo sin cambios no garantiza que el factor siga igual. La API confirma conversión. Ajuste captura objetivo en base, no delta, y los objetivos de lotes modificados; los otros lotes conservan saldo.

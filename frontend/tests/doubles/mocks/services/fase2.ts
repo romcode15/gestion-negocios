@@ -39,7 +39,11 @@ function nextId(items: { id: number }[]) { return Math.max(0, ...items.map((item
 function quantity(value: unknown, field: string, unidad?: Unidad): bigint { return aEnteroEscalado(value, { escala: 3, precision: 14, campo: field, unidad }) }
 function category(data: EstadoFase2, negocioId: number, categoriaId: number): Categoria | undefined { return data.categorias.find((c) => c.negocio_id === negocioId && c.id === categoriaId) }
 function product(data: EstadoFase2, negocioId: number, productoId: number): ProductoMock | undefined { return data.productos.find((p) => p.negocio_id === negocioId && p.id === productoId) }
-function productResponse(data: EstadoFase2, p: ProductoMock): Producto { return { ...p, categoria_nombre: category(data, p.negocio_id, p.categoria_id)!.nombre } }
+// Campos opcionales (#139) con valores por defecto: la API real siempre los incluye.
+function productResponse(data: EstadoFase2, p: ProductoMock): Producto {
+  return { marca_id: null, marca_nombre: null, fabricante_id: null, fabricante_nombre: null, codigo_barras: null, control_lotes: false, control_vencimiento: false,
+    atributos: [], atributos_archivados: [], atributos_faltantes: [], ...p, categoria_nombre: category(data, p.negocio_id, p.categoria_id)!.nombre } as Producto
+}
 function option(p: ProductoMock): ProductoOpcion { const { id, negocio_id, sku, nombre, unidad } = p; return { id, negocio_id, sku, nombre, unidad } }
 function summary(data: EstadoFase2, p: ProductoMock): ProductoResumen { return { ...option(p), activo: p.activo, categoria_id: p.categoria_id, categoria_nombre: category(data, p.negocio_id, p.categoria_id)!.nombre } }
 function stock(data: EstadoFase2, p: ProductoMock): Existencia {
@@ -105,7 +109,7 @@ function run(data: EstadoFase2, request: ApiRequest, url: URL, negocioId: number
     else if (method === 'GET') auth(detail ? ['listar_' + resource, 'editar_' + singular] : ['listar_' + resource])
     else auth([method === 'POST' ? 'crear_' + singular : 'editar_' + singular])
     if (method === 'GET' && !detailId) {
-      validateQuery(params, isOptions ? ['page', 'search'] : categories ? ['page', 'search', 'activo'] : ['page', 'search', 'activo', 'categoria_id'])
+      validateQuery(params, isOptions ? ['page', 'search'] : categories ? ['page', 'search', 'activo'] : ['page', 'search', 'activo', 'categoria_id', 'marca_id', 'fabricante_id', 'codigo_barras'])
       const search = params.has('search') ? text(params.get('search'), 'search', 150, false).toLowerCase() : ''
       const active = isOptions ? true : booleanFilter(params, 'activo')
       if (categories) {
@@ -113,9 +117,10 @@ function run(data: EstadoFase2, request: ApiRequest, url: URL, negocioId: number
         return paginate(isOptions ? items.map(({ id, negocio_id, nombre }) => ({ id, negocio_id, nombre })) : items, url, ctx)
       }
       const categoryId = idFilter(params, 'categoria_id')
+      const marcaId = idFilter(params, 'marca_id'), fabricanteId = idFilter(params, 'fabricante_id'), barras = params.get('codigo_barras') ?? undefined
       if (categoryId !== undefined && !category(data, negocioId, categoryId)) return invalid('categoria_id', 'Categoría no disponible.')
       const items = data.productos.filter((p) => p.negocio_id === negocioId && (active === undefined || p.activo === active) &&
-        (categoryId === undefined || p.categoria_id === categoryId) && (p.nombre.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search))).sort((a, b) => a.id - b.id)
+        (categoryId === undefined || p.categoria_id === categoryId) && (marcaId === undefined || p.marca_id === marcaId) && (fabricanteId === undefined || p.fabricante_id === fabricanteId) && (barras === undefined || p.codigo_barras === barras) && (p.nombre.toLowerCase().includes(search) || p.sku.toLowerCase().includes(search))).sort((a, b) => a.id - b.id)
       return paginate(isOptions ? items.map(option) : items.map((p) => productResponse(data, p)), url, ctx)
     }
     validateQuery(params, [])
