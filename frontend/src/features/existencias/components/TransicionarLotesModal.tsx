@@ -1,4 +1,6 @@
-﻿import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSesion } from '../../../app/providers/SessionContext'
+import { crearOperacionInventario } from '../../../api/operacionInventario'
 import { ApiException, isAbortError } from '../../../api/errors'
 import { useConfiguracionProductos } from '../../configuracion/useConfiguracionProductos'
 import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
@@ -8,25 +10,26 @@ import { SelectField } from '../../../components/ui/SelectField'
 import { TextField } from '../../../components/ui/TextField'
 import { aEnteroEscalado, normalizarDecimal, sumarDecimales } from '../../../lib/decimales'
 import { transicionarLotes } from '../api'
-import type { Existencia, LoteTransicionSolicitud } from '../types'
+import type { Existencia, LoteTransicionSolicitud, TransicionarLotesSolicitud } from '../types'
 
 type Fila = { key: number; codigo: string; fecha_vencimiento: string; cantidad: string }
 type Errores = Record<string, string[]>
 
-function uuid() {
-  return (globalThis.crypto?.randomUUID?.() ?? `op-${Date.now()}-${Math.random().toString(16).slice(2)}`)
-}
 
 export function TransicionarLotesModal({ existencia, onClose, onDone }: { existencia: Existencia; onClose: () => void; onDone: () => void }) {
+  const { store } = useSesion()
+  const lock = useRef(false)
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [])
   const config = useConfiguracionProductos()
   const [motivo, setMotivo] = useState('Transición de stock existente a lotes')
   const [controlVencimiento, setControlVencimiento] = useState(false)
-  const [filas, setFilas] = useState<Fila[]>([{ key: 1, codigo: 'LOTE-1', fecha_vencimiento: '', cantidad: existencia.cantidad }])
+  const [filas, setFilas] = useState<Fila[]>(/^0(?:\.0+)?$/.test(existencia.cantidad) ? [] : [{ key: 1, codigo: '', fecha_vencimiento: '', cantidad: existencia.cantidad }])
   const [next, setNext] = useState(2)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ApiException | null>(null)
   const [errores, setErrores] = useState<Errores>({})
-  const [clave] = useState(() => uuid())
+  const [operacion] = useState(() => crearOperacionInventario<Omit<TransicionarLotesSolicitud, 'clave_operacion'>>())
   const unidad = existencia.producto.unidad
   const opcionesCantidad = useMemo(() => ({ escala: 3, precision: 14, campo: 'cantidad', unidad } as const), [unidad])
 
@@ -39,15 +42,15 @@ export function TransicionarLotesModal({ existencia, onClose, onDone }: { existe
   }, [filas, opcionesCantidad])
 
   function setFila(key: number, patch: Partial<Fila>) { setFilas((cur) => cur.map((f) => f.key === key ? { ...f, ...patch } : f)) }
-  function add() { setFilas((cur) => [...cur, { key: next, codigo: `LOTE-${next}`, fecha_vencimiento: '', cantidad: '0.000' }]); setNext((n) => n + 1) }
+  function add() { setFilas((cur) => [...cur, { key: next, codigo: '', fecha_vencimiento: '', cantidad: '' }]); setNext((n) => n + 1) }
   function remove(key: number) { setFilas((cur) => cur.filter((f) => f.key !== key)) }
 
   async function submit() {
-    if (pending) return
+    if (lock.current) return
     const local: Errores = {}
     if (!motivo.trim()) local.motivo = ['El motivo es requerido.']
     if (motivo.trim().length > 255) local.motivo = ['Máximo 255 caracteres.']
-    if (filas.length === 0) local.lotes = ['Agrega al menos un lote.']
+    if (filas.length === 0 && !/^0(?:\.0+)?$/.test(existencia.cantidad)) local.lotes = ['Identifica al menos un lote real para distribuir el saldo.']
     const lotes: LoteTransicionSolicitud[] = []
     const codigos = new Set<string>()
     filas.forEach((fila, idx) => {
@@ -81,28 +84,31 @@ export function TransicionarLotesModal({ existencia, onClose, onDone }: { existe
     if (!conf) { setError(new ApiException('unknown_error', 'Carga la configuración del negocio antes de transicionar.', {}, 0)); return }
 
     setPending(true); setError(null)
+    lock.current = true
+    const vigente = new AbortController()
+    controller.current = vigente
     try {
-      await transicionarLotes(existencia.negocio_id, existencia.producto.id, {
+      const payload = operacion.preparar({
         version_esperada: existencia.version,
         configuracion_version_esperada: conf.version,
         unidad_esperada: existencia.producto.unidad,
-        clave_operacion: clave,
         motivo: motivo.trim(),
         control_vencimiento: controlVencimiento,
         lotes,
       })
-      onDone()
+      await store.enContexto(({ signal }) => transicionarLotes(existencia.negocio_id, existencia.producto.id, payload, { signal: AbortSignal.any([signal, vigente.signal]) }))
+      if (!vigente.signal.aborted) onDone()
     } catch (err) {
       if (isAbortError(err)) return
       const apiErr = err instanceof ApiException ? err : new ApiException('unknown_error', 'No se pudo transicionar.', {}, 0)
       setError(apiErr)
       setErrores(apiErr.errors ?? {})
-    } finally { setPending(false) }
+    } finally { lock.current = false; if (!vigente.signal.aborted) setPending(false) }
   }
 
   return (
     <FormModal open title={`Transicionar a lotes: ${existencia.producto.nombre}`} description="Distribuye el saldo actual entre lotes. No ingresa stock nuevo. La suma debe coincidir exactamente con el stock actual." pending={pending}
-      actionText="Confirmar transición" pendingText="Transicionando…" onClose={() => { if (!pending) onClose() }} onSubmit={() => void submit()}>
+      actionText="Confirmar transición" pendingText="Transicionando…" submitDisabled={config.pending || !config.data || !!config.error} onClose={() => { if (!lock.current) onClose() }} onSubmit={() => void submit()}>
       <p>Stock actual a repartir: <strong>{existencia.cantidad} {unidad}</strong> (versión {existencia.version}).</p>
       {config.pending && <p role="note">Cargando configuración…</p>}
       {config.error && <ApiFeedback error={config.error} onRetry={config.recargar} />}

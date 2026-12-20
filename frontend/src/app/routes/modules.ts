@@ -9,7 +9,11 @@ import { ExistenciasPage } from '../../features/existencias/pages'
 import { MovimientosPage } from '../../features/movimientos/pages'
 import { NuevaVentaPage, VentasPage } from '../../features/ventas/pages'
 import { ConfiguracionPage } from '../../features/configuracion/pages'
+import { MarcasPage } from '../../features/marcas/pages'
+import { FabricantesPage } from '../../features/fabricantes/pages'
 export const modules: EntradaModulo[] = [
+  { id: 'marcas', label: 'Marcas', path: '/negocio/marcas', Page: MarcasPage, ambito: 'negocio', permiso: 'listar_marcas', permisosAlternativos: ['listar_marcas', 'crear_marca', 'editar_marca'] },
+  { id: 'fabricantes', label: 'Fabricantes', path: '/negocio/fabricantes', Page: FabricantesPage, ambito: 'negocio', permiso: 'listar_fabricantes', permisosAlternativos: ['listar_fabricantes', 'crear_fabricante', 'editar_fabricante'] },
   { id: 'nueva-venta', label: 'Nueva venta', path: '/negocio/nueva-venta', Page: NuevaVentaPage, ambito: 'negocio', permiso: 'registrar_venta' },
   { id: 'ventas', label: 'Ventas', path: '/negocio/ventas', Page: VentasPage, ambito: 'negocio', permiso: 'listar_ventas',
     permisosAlternativos: ['registrar_venta', 'listar_ventas', 'anular_venta'] },

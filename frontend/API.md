@@ -68,9 +68,11 @@ El backend integrado admite `valor:null` para archivar un atributo existente
 y `archivar_atributos_anteriores:true` al cambiar de categoría con valores.
 El contrato común indica omitir opcionales vacíos y rechaza null. Este cliente
 publica la confirmación explícita de archivo de categoría que exige la API,
-y mantiene el input de valor sin null según B1. Antes de implementar ese flujo
-en #137, Romel y Henry deben conciliar esa discrepancia; aquí no se modifica
-backend ni se inventa un comportamiento de borrado.
+y mantiene el input de valor sin null según B1. La pantalla incorporada en #137
+omite opcionales vacíos y solicita confirmación para archivar los atributos al
+cambiar de categoría. La diferencia sobre `valor:null` sigue registrada para
+coordinar contrato/OpenAPI con Romel y Henry: este cierre no añade el envío de
+null ni un comportamiento implícito de borrado de valores.
 
 ### Multipart, descarga y ciclo de vida
 
@@ -192,3 +194,22 @@ Prefijo `/api/v1/negocios/{negocioId}/ventas`.
 | `obtenerVenta(negocioId, ventaId, opciones?)` | GET `/{id}/` | VentaDetalle; cualquiera de los tres permisos |
 | `anularVenta(negocioId, ventaId, input, opciones?)` | POST `/{id}/anulacion/` | 200 VentaDetalle; anular_venta |
 | `listarMovimientosVenta(negocioId, ventaId, opciones?)` | GET `/{id}/movimientos/` | Pagina<MovimientoVenta>; cualquiera de los tres permisos; solo page |
+## Cierre HTTP de fase 4 · #135
+
+El recorrido real, preparación y límites de evidencia están en
+[CIERRE_FASE4.md](CIERRE_FASE4.md). Se ejecuta mediante
+`backend/tools/verificar_postgres.py --integracion-frontend --seed-desarrollo`.
+Las pantallas siguen utilizando únicamente HTTP.
+
+`leerTodasLasPaginas` se importa de `src/api/pagination.ts`: recibe una función
+tipada `(page: number) => Promise<Pagina<T>>` y un `AbortSignal` opcional.
+Recorre números de página en la función del módulo; no sigue URLs arbitrarias
+de `next`. Descarta cancelaciones y detecta enlaces repetidos/páginas vacías
+inconsistentes. Se usa para opciones completas, no para eliminar la paginación
+visible de las tablas.
+
+Las opciones de devolución histórica usan la respuesta de Django
+`{ id, producto_id, codigo, fecha_vencimiento }`. No incluyen saldo sugerido ni
+un campo `lote_id`: este último pertenece al cuerpo de asignación elegido por
+la persona. La anulación conserva `asignaciones_historicas` y su clave para
+reintentar exactamente la misma operación; cambiar el cuerpo genera otra clave.

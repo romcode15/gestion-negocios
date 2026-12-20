@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { leerTodasLasPaginas } from '../../../api/pagination'
 import { useSesion } from '../../../app/providers/SessionContext'
 import { ApiException, isAbortError } from '../../../api/errors'
 import { ErrorMessage } from '../../../components/feedback/Feedback'
@@ -40,8 +41,8 @@ export function PresentacionesModal({ producto, onClose }: Props) {
   useEffect(() => {
     if (negocioId === null || !capacidadActiva) return
     const controller = new AbortController()
-    listarPresentaciones(negocioId, producto.id, { signal: controller.signal })
-      .then((p) => { setItems(p.results); setCargando(false); setErrorCarga(null) })
+    leerTodasLasPaginas((page) => listarPresentaciones(negocioId, producto.id, { page, signal: controller.signal }), controller.signal)
+      .then((items) => { setItems(items); setCargando(false); setErrorCarga(null) })
       .catch((e) => {
         if (isAbortError(e)) return
         setErrorCarga(e instanceof ApiException ? e.detail : 'No se pudieron cargar las presentaciones.')
@@ -138,7 +139,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
     setForm((actual) => ({ ...actual, [clave]: evento.target.value }))
 
   return (
-    <Modal open title={`Presentaciones de ${producto.nombre}`} onClose={onClose}>
+    <Modal open title={`Presentaciones de ${producto.nombre}`} busy={guardando} onClose={() => { if (!enviando.current) onClose() }}>
       {mensaje && <p role="status">{mensaje}</p>}
       {cargando ? <p>Cargando presentaciones…</p> : errorCarga ? <ErrorMessage>{errorCarga}</ErrorMessage> : (
         <ul aria-label="Presentaciones">
@@ -155,7 +156,7 @@ export function PresentacionesModal({ producto, onClose }: Props) {
       )}
       {edicion === null && <Button type="button" onClick={abrirCrear}>Nueva presentación</Button>}
       {edicion !== null && (
-        <form onSubmit={guardar} noValidate>
+        <form onSubmit={guardar} noValidate><fieldset disabled={guardando}>
           <TextField label="Nombre" name="nombre" value={form.nombre} errors={errores.nombre ?? []} autoComplete="off" onChange={campo('nombre')} />
           <TextField label="Factor" name="factor" value={form.factor} errors={errores.factor ?? []} inputMode="decimal" autoComplete="off"
             hint={textoEquivalencia(form.nombre, form.factor, producto.unidad) || 'Cuántas unidades base equivale una unidad de esta presentación.'}
@@ -172,9 +173,9 @@ export function PresentacionesModal({ producto, onClose }: Props) {
           {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
           <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar presentación'}</Button>{' '}
           <Button type="button" onClick={cerrarForm} disabled={guardando}>Cancelar</Button>
-        </form>
+        </fieldset></form>
       )}
-      <Button type="button" onClick={onClose}>Cerrar</Button>
+      <Button type="button" disabled={guardando} onClick={onClose}>Cerrar</Button>
     </Modal>
   )
 }

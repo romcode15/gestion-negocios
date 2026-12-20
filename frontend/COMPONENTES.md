@@ -534,3 +534,23 @@ desde `backend`:
 
 El comando muestra URL y cuenta temporal. Pulsar Enter al terminar detiene
 Vite/Django y elimina la base; no subir credenciales al repositorio.
+## Cierre funcional de fase 4 · #135
+
+Preparación, escenarios y límites: [CIERRE_FASE4.md](CIERRE_FASE4.md).
+Las rutas `/negocio/marcas` y `/negocio/fabricantes` montan las páginas existentes
+con permisos alternativos de listado/alta/edición. No requieren listar para crear.
+
+`ArchivosFicha` añade `onBusyChange?: (busy: boolean) => void` para que la ficha
+impida cerrar por botón, fondo o Escape durante una operación. El cambio de
+negocio/sesión sigue desmontando el panel y liberando sus recursos. Presentaciones
+también bloquea cierre y controles mientras guarda. No hay persistencia alternativa.
+
+Los selectores de opciones recorren todas las páginas mediante el servicio
+tipado común. La paginación visible permanece en las tablas. Los formularios
+de producto y transición esperan configuración real antes de permitir guardar.
+La devolución histórica empieza con selección vacía y exige identificar el lote
+y la cantidad; no propone códigos ni cantidades ficticias.
+
+La verificación DOM/HTTP de #135 no acredita revisión visual. La entrega a fase 5
+incluye el recorrido de teclado/foco, scroll, errores, móvil y contraste descrito
+en el documento de cierre.

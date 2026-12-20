@@ -9,6 +9,7 @@ import { TextField } from '../../../../components/ui/TextField'
 import { aEnteroEscalado, normalizarDecimal, sumarDecimales } from '../../../../lib/decimales'
 import { anularVenta, listarLotesDevolucionOpciones, obtenerVenta } from '../../api'
 import { crearOperacionAnulacion } from '../../draft'
+import { leerTodasLasPaginas } from '../../../../api/pagination'
 import type { AnularVentaSolicitud, AsignacionHistoricaSolicitud, LoteDevolucionOpcion, VentaDetalle } from '../../types'
 import type { AnularVentaModalProps } from '../shared/contracts'
 
@@ -16,8 +17,8 @@ type Props = AnularVentaModalProps<VentaDetalle> & { onActualizada?: (venta: Ven
 type Fila = { key: number; lote_id: string; codigo: string; fecha_vencimiento: string; cantidad: string }
 type Errores = Record<string, string[]>
 
-function nuevaFila(sugerida?: LoteDevolucionOpcion): Fila {
-  return { key: Math.random(), lote_id: sugerida ? String(sugerida.lote_id) : '', codigo: sugerida?.codigo ?? '', fecha_vencimiento: sugerida?.fecha_vencimiento ?? '', cantidad: sugerida?.cantidad_sugerida ?? '' }
+function nuevaFila(): Fila {
+  return { key: Math.random(), lote_id: '', codigo: '', fecha_vencimiento: '', cantidad: '' }
 }
 
 export function AnularVentaModal({ venta, onClose, onAnulada, onActualizada }: Props) {
@@ -41,32 +42,32 @@ export function AnularVentaModal({ venta, onClose, onAnulada, onActualizada }: P
 
   useEffect(() => {
     if (!detallesHistoricos.length || negocioId === null) return
-    let vivo = true
+    const local = new AbortController()
     void (async () => {
-      const entries = await Promise.all(detallesHistoricos.map(async (d) => {
-        try {
-          const res = await listarLotesDevolucionOpciones(negocioId, venta.id, d.id, { page: 1 })
-          return [d.id, res.results] as const
-        } catch { return [d.id, [] as LoteDevolucionOpcion[]] as const }
-      }))
-      if (!vivo) return
+      try {
+      const entries = await store.enContexto(({ signal }) => Promise.all(detallesHistoricos.map(async (d) => {
+        const combinado = AbortSignal.any([signal, local.signal])
+        const opciones = await leerTodasLasPaginas((page) => listarLotesDevolucionOpciones(negocioId, venta.id, d.id, { page, signal: combinado }), combinado)
+        return [d.id, opciones] as const
+      })))
+      if (local.signal.aborted) return
       const map = Object.fromEntries(entries)
       setOpciones(map)
       setFilasPorDetalle((cur) => {
         const next = { ...cur }
         for (const d of detallesHistoricos) {
           if (!next[d.id] || next[d.id].length === 0) {
-            const sug = (map[d.id] ?? []).find((o) => o.cantidad_sugerida !== '0.000') ?? (map[d.id] ?? [])[0]
-            next[d.id] = [nuevaFila(sug)]
+            next[d.id] = [nuevaFila()]
           }
         }
         return next
       })
+      } catch (e) { if (!local.signal.aborted && !isAbortError(e)) setError(e instanceof ApiException ? e : new ApiException('network_error', 'No se pudieron cargar los lotes de devolución.')) }
     })()
-    return () => { vivo = false }
+    return () => local.abort()
   // historicosKey captures detalle ids; detallesHistoricos is derived from venta.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [negocioId, venta.id, historicosKey])
+  }, [negocioId, venta.id, historicosKey, store])
 
   if (!permitido || negocioId !== venta.negocio_id || venta.estado !== 'confirmada') return null
   const conflicto = error?.code === 'conflict'
@@ -177,11 +178,11 @@ export function AnularVentaModal({ venta, onClose, onAnulada, onActualizada }: P
               <div key={fila.key}>
                 <SelectField label={`Lote ${idx + 1}`} name={`hist_${det.id}_${idx}_lote`} value={fila.lote_id}
                   onChange={(e) => {
-                    const opt = (opciones[det.id] ?? []).find((o) => String(o.lote_id) === e.target.value)
+                    const opt = (opciones[det.id] ?? []).find((o) => String(o.id) === e.target.value)
                     setFila(det.id, fila.key, { lote_id: e.target.value, codigo: opt?.codigo ?? fila.codigo, fecha_vencimiento: opt?.fecha_vencimiento ?? fila.fecha_vencimiento })
                   }} errors={errores[`hist_${det.id}_${idx}_lote`]}>
                   <option value="">Selecciona lote (o usa código manual)</option>
-                  {(opciones[det.id] ?? []).map((o) => <option key={o.lote_id} value={o.lote_id}>{o.codigo} {o.fecha_vencimiento ? `(vence ${o.fecha_vencimiento})` : '(sin fecha)'} · sug. {o.cantidad_sugerida}</option>)}
+                  {(opciones[det.id] ?? []).map((o) => <option key={o.id} value={o.id}>{o.codigo} {o.fecha_vencimiento ? `(vence ${o.fecha_vencimiento})` : '(sin fecha)'}</option>)}
                 </SelectField>
                 {!fila.lote_id && <TextField label="Código lote (manual)" name={`hist_${det.id}_${idx}_codigo`} value={fila.codigo} onChange={(e) => setFila(det.id, fila.key, { codigo: e.target.value })} errors={errores[`hist_${det.id}_${idx}_codigo`]} />}
                 {!fila.lote_id && <TextField label="Fecha vencimiento (manual)" name={`hist_${det.id}_${idx}_fecha`} type="date" value={fila.fecha_vencimiento} onChange={(e) => setFila(det.id, fila.key, { fecha_vencimiento: e.target.value })} />}

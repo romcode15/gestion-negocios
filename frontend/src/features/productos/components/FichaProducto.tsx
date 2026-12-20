@@ -9,6 +9,7 @@ import type { Presentacion } from '../presentaciones'
 import type { Producto } from '../types'
 import type { ValorAtributo } from '../../categorias/atributos'
 import { ArchivosFicha } from './ArchivosFicha'
+import { leerTodasLasPaginas } from '../../../api/pagination'
 
 interface Props {
   producto: Pick<Producto, 'id' | 'nombre'>
@@ -31,15 +32,16 @@ export function FichaProducto({ producto, onClose }: Props) {
   const [presentaciones, setPresentaciones] = useState<Presentacion[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<ApiException | null>(null)
+  const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
     if (negocioId === null) return
     const controller = new AbortController()
     Promise.all([
       obtenerProducto(negocioId, producto.id, { signal: controller.signal }),
-      listarPresentaciones(negocioId, producto.id, { signal: controller.signal }),
+      leerTodasLasPaginas((page) => listarPresentaciones(negocioId, producto.id, { page, signal: controller.signal }), controller.signal),
     ])
-      .then(([p, pres]) => { setDetalle(p); setPresentaciones(pres.results) })
+      .then(([p, pres]) => { setDetalle(p); setPresentaciones(pres) })
       .catch((e) => {
         if (isAbortError(e)) return
         setError(e instanceof ApiException ? e : new ApiException('network_error', 'No se pudo cargar la ficha.'))
@@ -54,7 +56,7 @@ export function FichaProducto({ producto, onClose }: Props) {
   }
 
   return (
-    <Modal open title={`Ficha de ${producto.nombre}`} onClose={onClose}>
+    <Modal open title={`Ficha de ${producto.nombre}`} busy={ocupado} onClose={() => { if (!ocupado) onClose() }}>
       {error && <ApiFeedback error={error} />}
       {cargando || !detalle ? (!error && <p>Cargando ficha…</p>) : (
         <>
@@ -112,7 +114,7 @@ export function FichaProducto({ producto, onClose }: Props) {
           </section>
 
           {!configuracion.pending && (
-            <ArchivosFicha productoId={detalle.id} puedeEditar={puedeEditar} capacidades={capacidades} />
+            <ArchivosFicha productoId={detalle.id} puedeEditar={puedeEditar} capacidades={capacidades} onBusyChange={setOcupado} />
           )}
         </>
       )}

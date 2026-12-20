@@ -11,7 +11,7 @@ import { LineaCarritoVenta } from './LineaCarritoVenta'
 
 function calcular(lineas: VentaDraft['lineas']): { subtotales: string[]; total: string } | null {
   try {
-    const subtotales = lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.producto.unidad))
+    const subtotales = lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.presentacion ? undefined : linea.producto.unidad))
     return { subtotales, total: totalVenta(subtotales) }
   } catch (error) {
     if (error instanceof ApiException) return null

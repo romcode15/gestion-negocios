@@ -182,20 +182,19 @@ Definir cada tipo una sola vez:
 
 Separar tipos de entrada y respuesta cuando sus campos difieran. Importar tipos y operaciones desde su módulo de origen, sin duplicarlos. Una funcionalidad puede consumir operaciones de otra, pero no debe depender de sus páginas para obtener datos.
 
-## Simulación y conexión con Django
+## Conexión con Django y dobles de pruebas
 
 ```text
-Pantalla → features/<funcionalidad>/api.ts → implementación simulada o HTTP
+Pantalla → features/<funcionalidad>/api.ts → api/client.ts → Django
 ```
 
 - Las pantallas llaman funciones tipadas como `crearNegocio()`, `listarRoles()` y `crearMembresia()`. No importan directamente JSON ni dispersan llamadas `fetch`.
-- `mocks/data/` admite JSON o datos TypeScript ficticios que respeten el contrato. Preparar al menos dos negocios con roles y membresías distintos. No incluir credenciales reales.
-- `mocks/services/` implementa sesión, consultas, altas, cambios de rol, paginación y errores. El JSON estático por sí solo no simula estas operaciones.
-- `api/client.ts` selecciona entre implementación simulada y HTTP con `VITE_API_MODE`, conservando firmas, respuestas y errores. No repartir comprobaciones de modo simulado por las pantallas. Documentar cómo persisten y se reinician los datos simulados.
+- Los dobles históricos de datos y servicios viven en `tests/doubles/mocks/` y se inyectan exclusivamente desde `tests/helpers/vite.mjs`.
+- `api/client.ts` usa HTTP siempre. No hay selector de modo ni sustitución operativa de datos ante errores de red.
 - `api/` contiene el cliente HTTP común: prefijo `/api/v1`, sesiones, CSRF, respuesta 204 y errores. Las operaciones propias de cada funcionalidad viven en su `api.ts`.
 - La simulación permite verificar carga, listas vacías, errores por campo, falta de permisos y sesión vencida. Incluir roles iniciales para que membresías no dependa de la pantalla de creación de roles.
 - Al cambiar de negocio, limpiar selecciones y descartar respuestas pendientes del negocio anterior. Django es responsable de la autorización real.
-- El proxy `/api` de Vite reenvía a Django en `127.0.0.1:8000` conservando el host. Activar `VITE_API_MODE=http` y reiniciar Vite. Las cuentas y datos del modo HTTP pertenecen a PostgreSQL; ver [README](README.md).
+- El proxy `/api` de Vite reenvía a Django en `127.0.0.1:8000` conservando el host. Las cuentas y datos pertenecen a PostgreSQL; ver [README](README.md).
 
 ## Responsables y límites
 
@@ -234,7 +233,7 @@ Los tipos del contrato y sus solicitudes están en los módulos propietarios ind
 
 ### Estado de la fase 1
 
-La capa de datos ya está disponible: funciones públicas en `features/<modulo>/api.ts`, selección central en `api/client.ts`, transporte HTTP en `api/http.ts` y servicios simulados en `mocks/services/transport.ts`. Las firmas, escenarios y límites se documentan en [API.md](API.md). Las pantallas y el provider están implementados. Los formularios mantienen estado local y usan cancelación al cambiar de contexto. Membresías consulta `roles/asignables/` con sus permisos de escritura, sin exigir `listar_roles`; el listado general conserva su permiso propio.
+La capa de datos ofrece funciones públicas en `features/<modulo>/api.ts` y transporte HTTP único en `api/http.ts`. Los servicios simulados están aislados en `tests/doubles/`. Las firmas y límites se documentan en [API.md](API.md). Los formularios mantienen estado local y usan cancelación al cambiar de contexto. Membresías consulta `roles/asignables/` con sus permisos de escritura, sin exigir `listar_roles`; el listado general conserva su permiso propio.
 
 ### Ejecución
 

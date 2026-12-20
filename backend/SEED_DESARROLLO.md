@@ -68,9 +68,9 @@ En una terminal, desde `backend/`:
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-En `frontend/.env.local`, establecer `VITE_API_MODE=http`. En otra terminal, desde `frontend/`, ejecutar `npm.cmd ci` y `npm.cmd run dev`; reiniciar Vite si ya estaba iniciado. Entrar con `seed_admin_tienda` y la contraseña elegida. Cambiar de cuenta para probar los demás negocios o usar `seed_compartido` para comprobar sus tres membresías. Mantener el mismo hostname de React durante la sesión.
+El frontend utiliza HTTP exclusivamente; no necesita `VITE_API_MODE`. En otra terminal, desde `frontend/`, ejecutar `npm.cmd ci` y `npm.cmd run dev`. Entrar con `seed_admin_tienda` y la contraseña elegida. Cambiar de cuenta para probar los demás negocios o usar `seed_compartido` para comprobar sus tres membresías. Mantener el mismo hostname de React durante la sesión.
 
-También se puede iniciar sesión y probar las rutas en [Swagger UI](http://127.0.0.1:8000/api/docs/) siguiendo el [README backend](README.md). El cliente obtiene CSRF y utiliza cookies de sesión. Las cuentas del simulador de frontend (`admin_tienda`, etc.) son distintas y no existen por ejecutar este comando.
+También se puede iniciar sesión y probar las rutas en [Swagger UI](http://127.0.0.1:8000/api/docs/) siguiendo el [README backend](README.md). El cliente obtiene CSRF y utiliza cookies de sesión. Los dobles históricos del frontend existen únicamente en pruebas aisladas y no proporcionan cuentas para entrar en la aplicación.
 
 No fijar `negocio_id=1` ni IDs de productos en código. Para consultar el manifiesto inicial:
 
