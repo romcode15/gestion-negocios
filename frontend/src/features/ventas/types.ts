@@ -24,8 +24,9 @@ export interface LineaVentaSolicitud {
   presentacion_id?: number | null; unidad_esperada?: Unidad; factor_esperado?: string
 }
 export interface RegistrarVentaSolicitud { clave_operacion: string; observaciones?: string; detalles: LineaVentaSolicitud[]; configuracion_version_esperada?: number }
-export interface AnularVentaSolicitud { clave_operacion: string; motivo: string }
+export interface LoteDevolucionEntrada { lote_id?: number; codigo?: string; fecha_vencimiento?: string | null; cantidad: string }
+export interface AsignacionHistoricaSolicitud { detalle_id: number; lotes: LoteDevolucionEntrada[] }
+export interface AnularVentaSolicitud { clave_operacion: string; motivo: string; asignaciones_historicas?: AsignacionHistoricaSolicitud[] }
 export interface FiltrosVentas { search?: string; estado?: EstadoVenta; desde?: string; hasta?: string }
 export interface LoteDevolucionOpcion { lote_id: number; codigo: string; fecha_vencimiento: string | null; estado: 'vigente'|'proximo'|'vencido'|'sin_fecha'|string; cantidad_sugerida: string }
 export interface FiltrosProductosVenta { search?: string }
-
