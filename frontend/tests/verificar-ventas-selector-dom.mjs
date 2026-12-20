@@ -114,7 +114,7 @@ try {
         h(SelectorProductosVenta, {
           busy: venta.busy,
           productosEnCarrito: venta.draft.lineas.map((linea) => linea.producto.id),
-          onAgregar: (producto, cantidad) => { agregadas.push(producto.id); venta.agregar(producto, cantidad) },
+          onAgregar: (producto, presentacion) => { agregadas.push(producto.id); venta.agregar(producto, '1', presentacion ?? null) },
         }))
     }
     function Proveedor() {
@@ -135,7 +135,7 @@ try {
     'El selector solo consulta opciones de venta: ni listado de productos, ni categorías, ni escrituras.')
   assert.ok(document.querySelector('section[aria-label="Productos para vender"]'))
   assert.equal(document.querySelector(FORM).getAttribute('role'), 'search')
-  assert.match(document.querySelector(FORM).textContent, /Buscar por nombre o SKU/)
+  assert.match(document.querySelector(FORM).textContent, /Buscar por nombre.*SKU/)
   await buscar('dom-')
   assert.equal(params(consultas(1).at(-1)).get('search'), 'dom-')
   assert.equal(params(consultas(1).at(-1)).get('page'), '1')

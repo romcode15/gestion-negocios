@@ -94,10 +94,15 @@ export function resolverProductosAvanzados(method: string, body: unknown, pathna
   }
 
   const cfg = pathname.match(/^\/negocios\/(\d+)\/configuracion\/productos\/$/)
-  // Solo responde si la prueba configuró el negocio; sin eso la ruta sigue sin existir, como antes.
+  // Las suites F4 preparan configuración; las regresiones F2 conservan su contrato histórico.
   if (cfg && method === 'GET' && porNegocio.has(Number(cfg[1]))) {
     const negocioId = Number(cfg[1])
-    return { handled: true, value: { negocio_id: negocioId, version: 1, unidades_habilitadas: ['unidad', 'kg', 'litro'], dias_alerta_vencimiento: 30, unidades_disponibles: [], ...capacidades(negocioId) } }
+    const unidades_disponibles = [
+      ['unidad', 'Unidad', 'conteo', '1.000000'], ['kg', 'Kilogramo', 'masa', '1.000000'], ['g', 'Gramo', 'masa', '0.001000'],
+      ['litro', 'Litro', 'volumen', '1.000000'], ['ml', 'Mililitro', 'volumen', '0.001000'], ['m', 'Metro', 'longitud', '1.000000'],
+      ['cm', 'Centímetro', 'longitud', '0.010000'], ['mm', 'Milímetro', 'longitud', '0.001000'], ['m2', 'Metro cuadrado', 'superficie', '1.000000'], ['m3', 'Metro cúbico', 'volumen', '1000.000000'],
+    ].map(([codigo, nombre, dimension, factor_referencia]) => ({ codigo, nombre, dimension, factor_referencia }))
+    return { handled: true, value: { negocio_id: negocioId, version: porNegocio.has(negocioId) ? 1 : 0, unidades_habilitadas: ['unidad', 'kg', 'litro'], dias_alerta_vencimiento: 30, unidades_disponibles, ...capacidades(negocioId) } }
   }
 
   const attrs = pathname.match(/^\/negocios\/(\d+)\/categorias\/(\d+)\/atributos\/opciones\/$/)

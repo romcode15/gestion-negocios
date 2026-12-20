@@ -16,7 +16,7 @@ interface Props {
 
 const SIN_CORTE = { whiteSpace: 'nowrap' } as const
 
-function interpretarCantidad(texto: string, unidad: LineaVentaDraft['producto']['unidad']): { valor: string } | { error: string } {
+function interpretarCantidad(texto: string, unidad?: LineaVentaDraft['producto']['unidad']): { valor: string } | { error: string } {
   const limpio = texto.trim()
   if (!limpio) return { error: 'Escribe una cantidad.' }
   try {
@@ -48,11 +48,11 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
   const [previa, setPrevia] = useState(linea.cantidad)
   const [aviso, setAviso] = useState<string | null>(null)
   if (previa !== linea.cantidad) { setPrevia(linea.cantidad); setTexto(linea.cantidad); setAviso(null) }
-  const avisoId = 'cantidad-aviso-' + producto.id + '-' + (linea.presentacion?.id ?? 'base')
+  const avisoId = 'cantidad-aviso-' + producto.id
   const unidadMostrada = linea.presentacion ? `presentación (${linea.presentacion.nombre})` : producto.unidad
 
   function aplicar() {
-    const unidad = (linea.presentacion ? 'unidad' : producto.unidad) as LineaVentaDraft['producto']['unidad']
+    const unidad = linea.presentacion ? undefined : producto.unidad
     const resultado = interpretarCantidad(texto, unidad)
     if ('error' in resultado) {
       setAviso('No se aplicó "' + texto + '": ' + resultado.error + ' Se conserva ' + linea.cantidad + '.')
@@ -85,8 +85,8 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
       <td style={SIN_CORTE}>{linea.precio_unitario_esperado}</td>
       <td style={{ minWidth: '9rem' }}>
         <input
-          type="text" name={'cantidad-' + producto.id + '-' + (linea.presentacion?.id ?? 'base')} value={texto} disabled={busy}
-          inputMode={(linea.presentacion ? 'unidad' : producto.unidad) === 'unidad' ? 'numeric' : 'decimal'} autoComplete="off"
+          type="text" name={'cantidad-' + producto.id} value={texto} disabled={busy}
+          inputMode={!linea.presentacion && producto.unidad === 'unidad' ? 'numeric' : 'decimal'} autoComplete="off"
           aria-label={'Cantidad de ' + producto.nombre + (linea.presentacion ? ' (' + linea.presentacion.nombre + ')' : '')}
           aria-invalid={aviso ? true : undefined} aria-describedby={aviso ? avisoId : undefined}
           style={{ minWidth: '6rem' }}

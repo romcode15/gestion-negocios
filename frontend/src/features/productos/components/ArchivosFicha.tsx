@@ -11,11 +11,13 @@ import { SelectField } from '../../../components/ui/SelectField'
 import { actualizarArchivoProducto, descargarArchivoProducto, listarArchivosProducto, subirArchivoProducto } from '../api'
 import type { ArchivoProducto, TipoArchivoProducto } from '../archivos'
 import { LIMITES_ARCHIVO, nuevaClaveOperacion, tamanoLegible, validarArchivoLocal } from '../archivosValidacion'
+import { leerTodasLasPaginas } from '../../../api/pagination'
 
 export interface ArchivosFichaProps {
   productoId: number
   puedeEditar: boolean
   capacidades: { imagenes: boolean; documentos: boolean }
+  onBusyChange?: (busy: boolean) => void
 }
 
 export function ArchivosFicha(props: ArchivosFichaProps) {
@@ -24,7 +26,7 @@ export function ArchivosFicha(props: ArchivosFichaProps) {
   return negocioId === null ? null : <Contenido key={`${negocioId}:${props.productoId}`} {...props} />
 }
 
-function Contenido({ productoId, puedeEditar, capacidades }: ArchivosFichaProps) {
+function Contenido({ productoId, puedeEditar, capacidades, onBusyChange }: ArchivosFichaProps) {
   const { negocioId, store } = useSesion()
   const tipos = (['imagen', 'documento'] as TipoArchivoProducto[]).filter((t) => (t === 'imagen' ? capacidades.imagenes : capacidades.documentos))
   const [items, setItems] = useState<ArchivoProducto[]>([])
@@ -41,12 +43,13 @@ function Contenido({ productoId, puedeEditar, capacidades }: ArchivosFichaProps)
   const recursos = useRef(new Map<number, ArchivoTemporal>())
   const enviando = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { onBusyChange?.(pendiente !== null) }, [pendiente, onBusyChange])
 
   useEffect(() => {
     if (negocioId === null) return
     const controller = new AbortController()
-    listarArchivosProducto(negocioId, productoId, { signal: controller.signal })
-      .then((pagina) => { setItems(pagina.results); setError(null) })
+    leerTodasLasPaginas((page) => listarArchivosProducto(negocioId, productoId, { page, signal: controller.signal }), controller.signal)
+      .then((items) => { setItems(items) })
       .catch((e) => {
         if (isAbortError(e)) return
         setError(e instanceof ApiException ? e : new ApiException('network_error', 'No se pudieron cargar los archivos.'))
@@ -166,13 +169,13 @@ function Contenido({ productoId, puedeEditar, capacidades }: ArchivosFichaProps)
           <p>Los archivos privados no están habilitados para este negocio.</p>
         ) : (
           <form onSubmit={subir} noValidate aria-label="Subir archivo privado">
-            <SelectField label="Tipo de archivo" name="tipo" value={tipo} onChange={(e) => alElegirTipo(e.target.value as TipoArchivoProducto)}>
+            <SelectField label="Tipo de archivo" name="tipo" value={tipo} disabled={pendiente !== null} onChange={(e) => alElegirTipo(e.target.value as TipoArchivoProducto)}>
               {tipos.map((t) => <option key={t} value={t}>{t === 'imagen' ? 'Imagen' : 'Documento PDF'}</option>)}
             </SelectField>
             <p>{LIMITES_ARCHIVO[tipo].texto}</p>
             <label>
               Archivo privado{' '}
-              <input ref={inputRef} type="file" name="archivo" accept={LIMITES_ARCHIVO[tipo].accept} onChange={alElegirArchivo} />
+              <input ref={inputRef} type="file" name="archivo" disabled={pendiente !== null} accept={LIMITES_ARCHIVO[tipo].accept} onChange={alElegirArchivo} />
             </label>
             {errorLocal && <p role="alert">{errorLocal}</p>}
             <Button type="submit" disabled={pendiente !== null}>{pendiente === 'subir' ? 'Subiendo…' : 'Subir archivo'}</Button>

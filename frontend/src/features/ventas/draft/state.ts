@@ -17,9 +17,6 @@ function presentacionValida(producto: ProductoVentaDraft, presentacion?: Present
     factor: normalizarDecimal(real.factor, { escala: 6, precision: 18, campo: 'factor_conversion' }),
   }
 }
-function unidadLinea(producto: ProductoVentaDraft, presentacion: PresentacionVentaOpcion | null): string {
-  return presentacion ? 'unidad' : producto.unidad
-}
 function precioLinea(producto: ProductoVentaDraft, presentacion: PresentacionVentaOpcion | null): string {
   return presentacion ? presentacion.precio_venta : producto.precio_venta
 }
@@ -40,10 +37,14 @@ function productoValido(producto: ProductoVentaDraft, negocioId: number): Produc
     codigo_barras: producto.codigo_barras ?? null, configuracion_version: Number(producto.configuracion_version ?? 0), presentaciones }
 }
 function cantidadValida(cantidad: string, producto: ProductoVentaDraft, presentacion: PresentacionVentaOpcion | null): string {
-  const unidad = unidadLinea(producto, presentacion)
-  const options = { escala: 3, precision: 14, campo: 'cantidad', unidad: unidad as never }
+  const options = { escala: 3, precision: 14, campo: 'cantidad', unidad: presentacion ? undefined : producto.unidad }
   const scaled = aEnteroEscalado(cantidad, options)
   if (scaled <= 0n) return invalid('cantidad', 'La cantidad debe ser positiva.')
+  if (presentacion) {
+    const base = scaled * aEnteroEscalado(presentacion.factor, { escala: 6, precision: 18 })
+    if (base % 1000000n !== 0n) return invalid('cantidad', 'La conversión no es representable en la unidad base.')
+    normalizarDecimal(formatearDecimal(base / 1000000n), { escala: 3, precision: 14, unidad: producto.unidad, campo: 'cantidad' })
+  }
   return formatearDecimal(scaled)
 }
 function mismaLinea(linea: LineaVentaDraft, productoId: number, presentacionId?: number | null) {
@@ -58,16 +59,17 @@ function conVersion(draft: VentaDraft, producto: ProductoVentaDraft, presentacio
 export function agregarLinea(draft: VentaDraft, negocioId: number, producto: ProductoVentaDraft, cantidad = '1', presentacion: PresentacionVentaOpcion | null = null): VentaDraft {
   const valid = productoValido(producto, negocioId)
   const pres = presentacionValida(valid, presentacion)
-  const existing = draft.lineas.find((linea) => mismaLinea(linea, valid.id, pres?.id ?? null))
+  const existing = draft.lineas.find((linea) => linea.producto.id === valid.id)
+  const mismaPresentacion = existing && mismaLinea(existing, valid.id, pres?.id ?? null)
   if (!existing && draft.lineas.length >= MAX_LINEAS_VENTA) return invalid('detalles', 'El máximo es 100 productos distintos.')
-  const appliedProduct = existing?.producto ?? valid
-  const appliedPres = existing?.presentacion ?? pres
+  const appliedProduct = mismaPresentacion ? existing.producto : valid
+  const appliedPres = mismaPresentacion ? existing.presentacion : pres
   let next = cantidadValida(cantidad, appliedProduct, appliedPres)
-  if (existing) {
+  if (mismaPresentacion) {
     next = cantidadValida(formatearDecimal(aEnteroEscalado(existing.cantidad, { escala: 3, precision: 14 }) +
       aEnteroEscalado(next, { escala: 3, precision: 14 })), appliedProduct, appliedPres)
   }
-  const line = { producto: appliedProduct, cantidad: next, precio_unitario_esperado: existing?.precio_unitario_esperado ?? precioLinea(appliedProduct, appliedPres), presentacion: appliedPres }
+  const line = { producto: appliedProduct, cantidad: next, precio_unitario_esperado: mismaPresentacion ? existing.precio_unitario_esperado : precioLinea(appliedProduct, appliedPres), presentacion: appliedPres }
   return { ...draft, configuracion_version_esperada: conVersion(draft, valid, appliedPres), lineas: existing ? draft.lineas.map((item) => item === existing ? line : item) : [...draft.lineas, line] }
 }
 export function cambiarCantidadLinea(draft: VentaDraft, productoId: number, cantidad: string, presentacionId: number | null = null): VentaDraft {
@@ -89,7 +91,7 @@ export function revisarProductoLinea(draft: VentaDraft, negocioId: number, produ
     cantidadValida(item.cantidad, valid, pres)
     return { ...item, producto: valid, presentacion: pres, precio_unitario_esperado: precioLinea(valid, pres) }
   })
-  return { ...draft, configuracion_version_esperada: Number(valid.configuracion_version ?? 0), lineas }
+  return { ...draft, configuracion_version_esperada: conVersion(draft, valid, null) === null ? null : Number(valid.configuracion_version ?? 0), lineas }
 }
 export function cambiarObservacionesDraft(draft: VentaDraft, observaciones: string): VentaDraft {
   if (typeof observaciones !== 'string' || observaciones.length > 500) return invalid('observaciones', 'Usa texto de hasta 500 caracteres.')

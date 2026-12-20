@@ -48,7 +48,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
         ? <EmptyState title="No hay productos para vender con esta búsqueda" />
         : <ul>
             {data.results.map((p) => (
-              <ProductoVentaOpcion key={p.id} producto={p} enCarrito={enCarrito.has(p.id)} busy={busy} onAgregar={onAgregar} />
+              <ProductoVentaOpcion key={p.id + ':' + search} producto={p} codigoBuscado={search} enCarrito={enCarrito.has(p.id)} busy={busy} onAgregar={onAgregar} />
             ))}
           </ul>)}
 

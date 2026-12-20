@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiException, isAbortError } from '../../../api/errors'
 import { useSesion } from '../../../app/providers/SessionContext'
 import { ErrorMessage } from '../../../components/feedback/Feedback'
+import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
 import { FormModal } from '../../../components/ui/FormModal'
 import { SelectField } from '../../../components/ui/SelectField'
 import { TextField } from '../../../components/ui/TextField'
@@ -29,7 +30,10 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
   const [sku, setSku] = useState(inicial?.sku ?? '')
   const [nombre, setNombre] = useState(inicial?.nombre ?? '')
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '')
-  const [unidad, setUnidad] = useState<Unidad>(inicial?.unidad ?? 'unidad')
+  const [unidadElegida, setUnidad] = useState<Unidad>(inicial?.unidad ?? 'unidad')
+  const unidad = !inicial && capacidades && !capacidades.unidades_habilitadas.includes(unidadElegida)
+    ? capacidades.unidades_disponibles.find((opcion) => capacidades.unidades_habilitadas.includes(opcion.codigo))?.codigo ?? unidadElegida
+    : unidadElegida
   const [precio, setPrecio] = useState(inicial?.precio_venta ?? '')
   const [minimo, setMinimo] = useState(inicial?.stock_minimo ?? '0.000')
   const [activo, setActivo] = useState(inicial?.activo ?? true)
@@ -63,7 +67,7 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
   }
 
   async function enviar() {
-    if (enviando.current || negocioId === null) return
+    if (enviando.current || negocioId === null || configuracion.pending || configuracion.error || !capacidades) return
     setErrorGeneral(null)
     const invalidos = validarProducto({
       categoria_id: categoriaId, sku, nombre, descripcion, unidad, precio_venta: precio, stock_minimo: minimo,
@@ -141,9 +145,12 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
       onClose={onClose}
       onSubmit={() => void enviar()}
       pending={pending}
+      submitDisabled={configuracion.pending || !!configuracion.error || !capacidades}
       actionText={inicial ? 'Guardar cambios' : 'Crear producto'}
     >
       <div ref={contenedor}>
+        {configuracion.pending && <p role="status">Cargando configuración del producto…</p>}
+        {configuracion.error && <ApiFeedback error={configuracion.error} onRetry={configuracion.recargar} />}
         <TextField label="SKU" name="sku" value={sku} onChange={(e) => setSku(e.target.value)}
           errors={errores.sku ?? []} required autoComplete="off" hint="Se guarda en mayúsculas." />
         <TextField label="Nombre" name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)}
@@ -152,11 +159,10 @@ export function FormularioProducto({ inicial, onClose, onGuardado }: Props) {
           onChange={(e) => setDescripcion(e.target.value)} errors={errores.descripcion ?? []} autoComplete="off" />
         <SelectorCategoria value={categoriaId} nombreActual={inicial?.categoria_nombre}
           onChange={cambiarCategoria} errors={errores.categoria_id} />
-        <SelectField label="Unidad" name="unidad" value={unidad} errors={errores.unidad}
+        <SelectField label="Unidad" name="unidad" value={unidad} errors={errores.unidad} disabled={configuracion.pending || !capacidades}
           onChange={(e) => setUnidad(e.target.value as Unidad)}>
-          <option value="unidad">Unidad</option>
-          <option value="kg">Kilogramo (kg)</option>
-          <option value="litro">Litro</option>
+          {(capacidades?.unidades_disponibles ?? []).filter((u) => capacidades?.unidades_habilitadas.includes(u.codigo) || u.codigo === inicial?.unidad).map((u) => <option key={u.codigo} value={u.codigo}>{u.nombre} ({u.codigo})</option>)}
+          {!capacidades && <option value={unidad}>{unidad}</option>}
         </SelectField>
         <TextField label="Precio de venta" name="precio_venta" inputMode="decimal" value={precio}
           onChange={(e) => setPrecio(e.target.value)} errors={errores.precio_venta ?? []} required

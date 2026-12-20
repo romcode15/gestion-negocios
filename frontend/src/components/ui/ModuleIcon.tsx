@@ -1,5 +1,7 @@
-type IconName = 'home' | 'negocios' | 'roles' | 'membresias' | 'logout' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion'
+type IconName = 'home' | 'negocios' | 'roles' | 'membresias' | 'logout' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion' | 'marcas' | 'fabricantes'
 const paths: Record<IconName, string> = {
+  marcas: 'M3 3h8l10 10-8 8L3 11Zm4 4h.01',
+  fabricantes: 'M3 21V9l6 3V6l6 4V3h6v18ZM7 17h2m4 0h2m3 0h1',
   configuracion: 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4m8 2v4',
   'nueva-venta': 'M3 3h2l3 12h10l3-8H6m3 12h.01M18 19h.01M12 3v6m-3-3h6',
   ventas: 'M6 3h12v18l-3-2-3 2-3-2-3 2Zm3 4h6m-6 4h6m-6 4h4',

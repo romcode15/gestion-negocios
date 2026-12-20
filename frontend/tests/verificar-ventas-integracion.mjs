@@ -155,8 +155,8 @@ export async function verificarVentasIntegracion(ctx) {
   await until(() => document.querySelector('[aria-label="Precio cambiado"]'), 'precio cambiado 409')
   assert.deepEqual(await resumen(), priceBefore)
   await clickButton('Revisar precios')
-  await until(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Aceptar precio nuevo'), 'precio actualizado para revisión explícita')
-  await clickButton('Aceptar precio nuevo')
+  await until(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Aceptar estado actual'), 'precio actualizado para revisión explícita')
+  await clickButton('Aceptar estado actual')
   const conflictKey = requests.filter(postVenta).at(-1).payload.clave_operacion
   const second = await confirmar()
   assert.notEqual(second.payload.clave_operacion, conflictKey)

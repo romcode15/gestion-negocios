@@ -24,7 +24,7 @@ function esIncierto(error: ApiException): boolean {
 }
 function calcularTotal(lineas: VentaDraft['lineas']): string | null {
   try {
-    return totalVenta(lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, (linea.presentacion ? 'unidad' : linea.producto.unidad) as never)))
+    return totalVenta(lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.presentacion ? undefined : linea.producto.unidad)))
   } catch (error) {
     if (error instanceof ApiException) return null
     throw error
@@ -58,6 +58,9 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     setEnviado(snapshot)
     try {
       const payload = operacion.preparar(solicitudDesdeDraft(snapshot))
+      setConflicto(false)
+      setRevisado(false)
+      setCambios([])
       const porProducto = new Map(snapshot.lineas.map((linea) => [linea.producto.id + ':' + (linea.presentacion?.id ?? 'base'), linea]))
       setEnviado({ ...snapshot, lineas: payload.detalles.map((linea) => {
         const key = linea.producto_id + ':' + (linea.presentacion_id ?? 'base')
@@ -90,15 +93,12 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
       const ids = [...new Set(draft.lineas.map((linea) => linea.producto.id))]
       const actuales = await Promise.all(ids.map((id) => obtenerProductoVenta(negocioId, id, { signal: control.signal })))
       if (control.signal.aborted) return
-      const porId = new Map(actuales.map((p) => [p.id, p]))
       const cambiados = actuales.filter((actual) => draft.lineas.some((linea) => {
         if (linea.producto.id !== actual.id) return false
         const pres = linea.presentacion ? (actual.presentaciones ?? []).find((p) => p.id === linea.presentacion?.id) : null
         const precio = pres ? pres.precio_venta : actual.precio_venta
-        return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres)
+        return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres) || actual.unidad !== linea.producto.unidad || (!!pres && pres.factor !== linea.presentacion?.factor) || (draft.configuracion_version_esperada !== null && actual.configuracion_version !== draft.configuracion_version_esperada)
       }))
-      // keep porId use to avoid lint confusion
-      void porId
       setCambios(cambiados)
       setRevisado(true)
       setError(null)
@@ -135,7 +135,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     if (linea.producto.id !== actual.id) return false
     const pres = linea.presentacion ? (actual.presentaciones ?? []).find((p) => p.id === linea.presentacion?.id) : null
     const precio = pres ? pres.precio_venta : actual.precio_venta
-    return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres)
+    return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres) || actual.unidad !== linea.producto.unidad || (!!pres && pres.factor !== linea.presentacion?.factor) || (draft.configuracion_version_esperada !== null && actual.configuracion_version !== draft.configuracion_version_esperada)
   }))
   const bloqueado = conflicto && !(revisado && cambiosVigentes.length === 0)
   const total = calcularTotal(draft.lineas)
@@ -172,12 +172,18 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
           {revisado && cambiosVigentes.length === 0 && <p role="status">Precios revisados. Ya puedes enviar de nuevo.</p>}
           {cambiosVigentes.length > 0 && (
             <ul>
-              {cambiosVigentes.map((actual) => (
+              {cambiosVigentes.map((actual) => {
+                const linea = draft.lineas.find((linea) => linea.producto.id === actual.id)
+                const precioActual = actual.presentaciones?.find((p) => p.id === linea?.presentacion?.id)?.precio_venta ?? actual.precio_venta
+                return (
                 <li key={actual.id}>
-                  {actual.nombre}: revisar precio/configuración actual{' '}
+                  {actual.nombre}: {linea?.precio_unitario_esperado} → {precioActual}. Revisar precio/configuración actual{' '}
+                  <span>Unidad {actual.unidad}; versión de configuración {actual.configuracion_version}. Precio base {actual.precio_venta}. </span>
+                  {actual.presentaciones?.map((p) => <span key={p.id}>{p.nombre}: precio {p.precio_venta}, factor {p.factor}. </span>)}
                   <Button type="button" disabled={busy} onClick={() => aceptarPrecio(actual)}>Aceptar estado actual</Button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
         </div>

@@ -15,7 +15,7 @@ export function normalizarRegistroVenta(input: Omit<RegistrarVentaSolicitud, 'cl
   const detalles = input.detalles.map((line, index) => {
     const field = `detalles.${index}`
     const pres = line.presentacion_id ?? null
-    const key = `${line.producto_id}:${pres ?? 'base'}`
+    const key = String(line.producto_id)
     if (!line || typeof line !== 'object' || !Number.isSafeInteger(line.producto_id) || line.producto_id <= 0 || ids.has(key)) return invalid(field + '.producto_id', 'ID inválido o repetido.')
     ids.add(key)
     const cantidad = normalizarDecimal(line.cantidad, { escala: 3, precision: 14, campo: field + '.cantidad' })
@@ -64,7 +64,16 @@ export function crearOperacionVenta() {
     }))
 }
 export function crearOperacionAnulacion() {
-  return operacion<Omit<AnularVentaSolicitud, 'clave_operacion'>>((input) => ({ motivo: texto(input.motivo, 255, 'motivo') }), JSON.stringify)
+  return operacion<Omit<AnularVentaSolicitud, 'clave_operacion'>>((input) => ({
+    motivo: texto(input.motivo, 255, 'motivo'),
+    ...(input.asignaciones_historicas ? { asignaciones_historicas: input.asignaciones_historicas.map((a) => ({
+      detalle_id: a.detalle_id,
+      lotes: a.lotes.map((l) => ({
+        ...(l.lote_id !== undefined ? { lote_id: l.lote_id } : { codigo: l.codigo?.trim(), fecha_vencimiento: l.fecha_vencimiento ?? null }),
+        cantidad: normalizarDecimal(l.cantidad, { escala: 3, precision: 14, campo: 'asignaciones_historicas' }),
+      })),
+    })) } : {}),
+  }), JSON.stringify)
 }
 export function solicitudDesdeDraft(draft: VentaDraft): Omit<RegistrarVentaSolicitud, 'clave_operacion'> {
   return normalizarRegistroVenta({

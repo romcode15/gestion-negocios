@@ -1,6 +1,6 @@
 # Frontend · Gestión de Negocios
 
-Aplicación de fases 1–3 con React, TypeScript y Vite: acceso y administración de negocios, catálogo, inventario, ventas, carrito, consultas y anulación total. Las pantallas consumen exclusivamente la API HTTP de Django.
+Aplicación de fases 1–4 con React, TypeScript y Vite: acceso, administración, configuración, catálogo, archivos privados, inventario por lotes, ventas y anulación. Las pantallas consumen exclusivamente la API HTTP de Django.
 
 La base HTTP de #132 parte del cierre backend #123 integrado en dev mediante
 PR #156. Los contratos públicos están en [API.md](API.md); los módulos visuales
@@ -45,6 +45,10 @@ El selector de membresías consulta `roles/asignables/`: solo ofrece roles del n
 
 ## Verificar los cambios
 
+El recorrido y los límites del cierre funcional #135 están en
+[CIERRE_FASE4.md](CIERRE_FASE4.md). Incluye preparación, comprobación de
+dependencias, permisos mínimos, reintentos y entrega a la revisión visual de fase 5.
+
 La base de formularios configurables de #133 se documenta en
 [COMPONENTES.md](COMPONENTES.md#formularios-configurables--fase-4--133).
 `npm.cmd run test:formularios-configurables` ejecuta sus pruebas DOM y forma
@@ -75,7 +79,7 @@ suite completa. El cierre visual confirmado por Romel se registra en
 Para ejecutar las pantallas de React mediante DOM con HTTP real y PostgreSQL temporal, desde backend:
 
 ```powershell
-.\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend
+.\.venv\Scripts\python.exe tools/verificar_postgres.py --integracion-frontend --seed-desarrollo
 ```
 
 Se necesitan las dependencias de ambos proyectos y PostgreSQL disponible. El comando aplica migraciones, ejecuta las pruebas del backend y el flujo de frontend contra un servidor Django y una base temporales; no usa la base de `.env`. Usa un DOM automatizado, sin abrir un navegador.
@@ -99,7 +103,7 @@ la contraseña. Pulsar Enter al terminar detiene los servidores y elimina la bas
 La revisión visual es independiente de las pruebas DOM; su registro está en
 [COMPONENTES.md](COMPONENTES.md).
 
-En modo HTTP las pantallas de fase 2 usan las mismas funciones tipadas del mock.
+Las pantallas de fase 2 usan funciones tipadas sobre el cliente HTTP común.
 Aplicar todas las migraciones para disponer de los once permisos nuevos en los
 administradores predefinidos; los roles personalizados conservan sus permisos.
 Las opciones de categorías requieren crear/editar producto y las de productos
@@ -126,6 +130,6 @@ DOM y la revisión visual son evidencias diferentes. Registro de revisión:
 - [Fase 2](fase2.md): módulos, componentes y modales; leer también el [contrato común](../fase2.md).
 - [Fase 3](fase3.md): ventas, carrito, anulación, cierre HTTP y revisión integrada; [contrato común](../fase3.md).
 - [Estructura](ESTRUCTURA.md): módulos y responsabilidades.
-- [API](API.md): firmas, simulación y transporte HTTP.
+- [API](API.md): contratos y transporte HTTP; dobles aislados de pruebas.
 - [Componentes](COMPONENTES.md): interfaces compartidas.
 - [Guía de GitHub](../guiagithub.md): una rama por issue desde `dev`, PR hacia `dev` y revisión del equipo.

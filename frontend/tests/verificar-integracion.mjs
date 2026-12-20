@@ -90,12 +90,13 @@ async function until(predicate, label) {
   }
 }
 const field = (container, name) => {
-  const element = container.querySelector('[name="' + name + '"], #' + name)
+  const element = container.querySelector('[name="' + name + '"]') ?? container.querySelector('[id="' + name + '"]')
   assert.ok(element, 'No existe campo ' + name)
   return element
 }
 async function change(container, name, value) {
   const element = field(container, name)
+  if (element.tagName === 'SELECT') await until(() => [...element.options].some((option) => option.value === String(value)), 'opción disponible de ' + name)
   await act(async () => {
     const prototype = element.tagName === 'SELECT' ? window.HTMLSelectElement.prototype
       : element.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype
@@ -104,6 +105,7 @@ async function change(container, name, value) {
   })
 }
 async function submit(form, predicate, label) {
+  await until(() => !form.querySelector('button[type="submit"]:disabled'), 'formulario listo: ' + label)
   await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) })
   await until(predicate, label)
 }
@@ -130,6 +132,17 @@ try {
   }
   await act(async () => root.render(React.createElement(App)))
   await until(() => document.querySelector('input[name="password"]'), 'formulario de login')
+  if (process.env.INTEGRACION_SOLO_FASE4 === '1') {
+    const { verificarCierreFase4 } = await import('./verificar-cierre-fase4-http.mjs')
+    await verificarCierreFase4({ load, inAct, go, until, change, submit, login, logout, requests, nextResponse, holdNext,
+      recargar: async () => {
+        await act(async () => root.unmount())
+        root = createRoot(document.getElementById('root'))
+        await act(async () => root.render(React.createElement(App)))
+        await until(() => document.querySelector('#negocio-activo'), 'recarga del cierre F4')
+      },
+    })
+  } else {
   await login('integracion_plataforma')
   await go('/plataforma', () => document.querySelector('input[name="tipo"]'))
   const accountForm = () => document.querySelector('form [name="username"]').closest('form')
@@ -664,6 +677,7 @@ try {
   assert.ok(requests.some((r) => r.path.includes('/roles/asignables/') && r.status === 200))
   assert.ok(requests.every((r) => r.status < 500))
   console.log('OK integración React DOM → Vite → Django → PostgreSQL: login/CSRF, usuarios, dos negocios, roles, ambas altas, último administrador, cambio de rol, permisos mínimos sin listar_roles, aislamiento, recarga y logout.')
+  }
 } finally {
   for (const release of releases) release()
   await act(async () => root.unmount())

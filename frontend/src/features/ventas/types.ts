@@ -28,5 +28,5 @@ export interface LoteDevolucionEntrada { lote_id?: number; codigo?: string; fech
 export interface AsignacionHistoricaSolicitud { detalle_id: number; lotes: LoteDevolucionEntrada[] }
 export interface AnularVentaSolicitud { clave_operacion: string; motivo: string; asignaciones_historicas?: AsignacionHistoricaSolicitud[] }
 export interface FiltrosVentas { search?: string; estado?: EstadoVenta; desde?: string; hasta?: string }
-export interface LoteDevolucionOpcion { lote_id: number; codigo: string; fecha_vencimiento: string | null; estado: 'vigente'|'proximo'|'vencido'|'sin_fecha'|string; cantidad_sugerida: string }
+export interface LoteDevolucionOpcion { id: number; producto_id: number; codigo: string; fecha_vencimiento: string | null }
 export interface FiltrosProductosVenta { search?: string }

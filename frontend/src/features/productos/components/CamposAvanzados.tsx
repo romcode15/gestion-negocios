@@ -9,6 +9,7 @@ import { listarFabricantesOpciones } from '../../fabricantes/api'
 import type { CapacidadesProductos } from '../../configuracion/types'
 import { listarMarcasOpciones } from '../../marcas/api'
 import type { EstadoAvanzado } from '../avanzados'
+import { leerTodasLasPaginas } from '../../../api/pagination'
 
 interface Opcion { id: number; nombre: string }
 
@@ -47,8 +48,8 @@ export const CamposAvanzados = forwardRef<CamposAvanzadosRef, Props>(function Ca
   useEffect(() => {
     if (!capacidades.marcas) return
     const controller = new AbortController()
-    listarMarcasOpciones(negocioId, { signal: controller.signal })
-      .then((p) => setMarcas(p.results))
+    leerTodasLasPaginas((page) => listarMarcasOpciones(negocioId, { page, signal: controller.signal }), controller.signal)
+      .then(setMarcas)
       .catch((e) => { if (!isAbortError(e)) setErrorCarga('No se pudieron cargar las marcas.') })
     return () => controller.abort()
   }, [negocioId, capacidades.marcas])
@@ -56,8 +57,8 @@ export const CamposAvanzados = forwardRef<CamposAvanzadosRef, Props>(function Ca
   useEffect(() => {
     if (!capacidades.fabricantes) return
     const controller = new AbortController()
-    listarFabricantesOpciones(negocioId, { signal: controller.signal })
-      .then((p) => setFabricantes(p.results))
+    leerTodasLasPaginas((page) => listarFabricantesOpciones(negocioId, { page, signal: controller.signal }), controller.signal)
+      .then(setFabricantes)
       .catch((e) => { if (!isAbortError(e)) setErrorCarga('No se pudieron cargar los fabricantes.') })
     return () => controller.abort()
   }, [negocioId, capacidades.fabricantes])
@@ -65,8 +66,8 @@ export const CamposAvanzados = forwardRef<CamposAvanzadosRef, Props>(function Ca
   useEffect(() => {
     if (!capacidades.atributos || categoriaId === null) return
     const controller = new AbortController()
-    listarAtributosOpciones(negocioId, categoriaId, { signal: controller.signal })
-      .then((p) => setCargadas({ categoriaId, items: p.results }))
+    leerTodasLasPaginas((page) => listarAtributosOpciones(negocioId, categoriaId, { page, signal: controller.signal }), controller.signal)
+      .then((items) => setCargadas({ categoriaId, items }))
       .catch((e) => { if (!isAbortError(e)) setErrorCarga('No se pudieron cargar los atributos de la categoría.') })
     return () => controller.abort()
   }, [negocioId, categoriaId, capacidades.atributos])

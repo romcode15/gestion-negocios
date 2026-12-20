@@ -25,6 +25,9 @@ try {
   const prods = await load('features/productos/api.ts')
 
   mocks.reiniciarMocks()
+  const avanzados = await load('mocks/services/productos-avanzados.ts')
+  avanzados.configurarCapacidadesProductos(1, {})
+  avanzados.configurarCapacidadesProductos(2, {})
   mocks.configurarMocks({ latencia: 0 })
 
   const store = crearSessionStore()
@@ -86,6 +89,28 @@ try {
   assert.equal((await prods.listarProductos(1, { search: 'dom-2' })).count, 0)
   console.log('OK DOM validación: precio con exceso de decimales marca el campo, conserva datos y no crea nada.')
   await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Cancelar').click())
+
+  // La unidad inicial debe pertenecer a la configuración, incluso sin "unidad" habilitada.
+  const originalRequest = mocks.mockTransport.request
+  try {
+    mocks.mockTransport.request = async (options) => {
+      const response = await originalRequest.call(mocks.mockTransport, options)
+      return options.path.endsWith('/configuracion/productos/')
+        ? { ...response, unidades_habilitadas: ['kg'] } : response
+    }
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Crear producto').click())
+    await flush()
+    const d3 = document.querySelector('[role="dialog"]')
+    assert.equal(d3.querySelector('select[name="unidad"]').value, 'kg')
+    await escribir(d3.querySelector('input[name="sku"]'), 'dom-kg')
+    await escribir(d3.querySelector('input[name="nombre"]'), 'Producto por peso')
+    await escribir(d3.querySelector('input[name="precio_venta"]'), '3.00')
+    await escribir(d3.querySelector('select[name="categoria_id"]'), '1', true)
+    await act(async () => d3.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+    await flush()
+    assert.equal((await prods.listarProductos(1, { search: 'dom-kg' })).results[0].unidad, 'kg')
+    console.log('OK DOM configuración: una cuenta con solo kg habilitado crea en kg sin enviar una unidad implícita distinta.')
+  } finally { mocks.mockTransport.request = originalRequest }
 
   // --- Permisos: sin permisos de productos no hay acceso ---
   await act(async () => { await store.login({ username: 'compartido', password: 'Demo-12345!' }) })

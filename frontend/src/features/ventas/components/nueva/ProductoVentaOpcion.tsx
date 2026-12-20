@@ -6,12 +6,13 @@ interface Props {
   producto: VentaProductoOpcion
   enCarrito: boolean
   busy: boolean
+  codigoBuscado?: string
   onAgregar: (producto: VentaProductoOpcion, presentacion?: PresentacionVentaOpcion | null) => void
 }
 
-export function ProductoVentaOpcion({ producto, enCarrito, busy, onAgregar }: Props) {
+export function ProductoVentaOpcion({ producto, enCarrito, busy, onAgregar, codigoBuscado }: Props) {
   const presentaciones = producto.presentaciones ?? []
-  const [presentacionId, setPresentacionId] = useState<number | ''>('')
+  const [presentacionId, setPresentacionId] = useState<number | ''>(() => presentaciones.find((p) => p.codigo_barras === codigoBuscado)?.id ?? '')
   const sinStock = /^0(?:\.0+)?$/.test(producto.disponible)
   const seleccion = presentaciones.find((item) => item.id === presentacionId) ?? null
   const precio = seleccion?.precio_venta ?? producto.precio_venta

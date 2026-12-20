@@ -49,6 +49,9 @@ try {
   const products = await load('features/productos/api.ts')
   for (const module of ['categorias', 'productos']) {
     mocks.reiniciarMocks()
+    const avanzados = await load('mocks/services/productos-avanzados.ts')
+    avanzados.configurarCapacidadesProductos(1, {})
+    avanzados.configurarCapacidadesProductos(2, {})
     mocks.configurarMocks({ latencia: 0 })
     const store = crearSessionStore()
     await act(async () => store.login({ username: 'admin_tienda', password: 'Demo-12345!' }))
