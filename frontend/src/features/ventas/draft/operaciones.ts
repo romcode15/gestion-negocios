@@ -1,4 +1,4 @@
-import { ApiException } from '../../../api/errors'
+﻿import { ApiException } from '../../../api/errors'
 import { generarClaveOperacion } from '../../../api/operacionInventario'
 import { normalizarDecimal } from '../../../lib/decimales'
 import type { AnularVentaSolicitud, RegistrarVentaSolicitud } from '../types'
@@ -11,17 +11,31 @@ function texto(value: unknown, max: number, field: string, required = true): str
 }
 export function normalizarRegistroVenta(input: Omit<RegistrarVentaSolicitud, 'clave_operacion'>): Omit<RegistrarVentaSolicitud, 'clave_operacion'> {
   if (!Array.isArray(input.detalles) || input.detalles.length < 1 || input.detalles.length > 100) return invalid('detalles', 'Usa entre 1 y 100 productos distintos.')
-  const ids = new Set<number>()
+  const ids = new Set<string>()
   const detalles = input.detalles.map((line, index) => {
     const field = `detalles.${index}`
-    if (!line || typeof line !== 'object' || !Number.isSafeInteger(line.producto_id) || line.producto_id <= 0 || ids.has(line.producto_id)) return invalid(field + '.producto_id', 'ID inválido o repetido.')
-    ids.add(line.producto_id)
+    const pres = line.presentacion_id ?? null
+    const key = `${line.producto_id}:${pres ?? 'base'}`
+    if (!line || typeof line !== 'object' || !Number.isSafeInteger(line.producto_id) || line.producto_id <= 0 || ids.has(key)) return invalid(field + '.producto_id', 'ID inválido o repetido.')
+    ids.add(key)
     const cantidad = normalizarDecimal(line.cantidad, { escala: 3, precision: 14, campo: field + '.cantidad' })
     if (cantidad === '0.000') return invalid(field + '.cantidad', 'La cantidad debe ser positiva.')
     const precio_unitario_esperado = normalizarDecimal(line.precio_unitario_esperado, { escala: 2, precision: 12, campo: field + '.precio_unitario_esperado' })
-    return { producto_id: line.producto_id, cantidad, precio_unitario_esperado }
+    const out: RegistrarVentaSolicitud['detalles'][number] = { producto_id: line.producto_id, cantidad, precio_unitario_esperado }
+    if (pres !== null) {
+      if (!Number.isSafeInteger(pres) || pres <= 0) return invalid(field + '.presentacion_id', 'Presentación inválida.')
+      out.presentacion_id = pres
+      if (typeof line.unidad_esperada === 'string') out.unidad_esperada = line.unidad_esperada
+      if (typeof line.factor_esperado === 'string') out.factor_esperado = normalizarDecimal(line.factor_esperado, { escala: 6, precision: 18, campo: field + '.factor_esperado' })
+    }
+    return out
   })
-  return { observaciones: texto(input.observaciones === undefined ? '' : input.observaciones, 500, 'observaciones', false), detalles }
+  const payload: Omit<RegistrarVentaSolicitud, 'clave_operacion'> = { observaciones: texto(input.observaciones === undefined ? '' : input.observaciones, 500, 'observaciones', false), detalles }
+  if (input.configuracion_version_esperada !== undefined) {
+    if (!Number.isSafeInteger(input.configuracion_version_esperada) || (input.configuracion_version_esperada as number) < 0) return invalid('configuracion_version_esperada', 'Versión inválida.')
+    payload.configuracion_version_esperada = input.configuracion_version_esperada
+  }
+  return payload
 }
 function congelar<T extends object>(value: T): Readonly<T> {
   for (const item of Object.values(value)) if (item && typeof item === 'object') congelar(item)
@@ -43,13 +57,24 @@ function operacion<T extends object>(normalizar: (input: T) => T, huella: (input
 }
 export function crearOperacionVenta() {
   return operacion<Omit<RegistrarVentaSolicitud, 'clave_operacion'>>(normalizarRegistroVenta,
-    (input) => JSON.stringify({ observaciones: input.observaciones, detalles: [...input.detalles].sort((a, b) => a.producto_id - b.producto_id) }))
+    (input) => JSON.stringify({
+      observaciones: input.observaciones,
+      configuracion_version_esperada: input.configuracion_version_esperada ?? null,
+      detalles: [...input.detalles].sort((a, b) => (a.producto_id - b.producto_id) || ((a.presentacion_id ?? 0) - (b.presentacion_id ?? 0))),
+    }))
 }
 export function crearOperacionAnulacion() {
   return operacion<Omit<AnularVentaSolicitud, 'clave_operacion'>>((input) => ({ motivo: texto(input.motivo, 255, 'motivo') }), JSON.stringify)
 }
 export function solicitudDesdeDraft(draft: VentaDraft): Omit<RegistrarVentaSolicitud, 'clave_operacion'> {
-  return normalizarRegistroVenta({ observaciones: draft.observaciones, detalles: draft.lineas.map((line) => ({
-    producto_id: line.producto.id, cantidad: line.cantidad, precio_unitario_esperado: line.precio_unitario_esperado,
-  })) })
+  return normalizarRegistroVenta({
+    observaciones: draft.observaciones,
+    configuracion_version_esperada: draft.configuracion_version_esperada ?? undefined,
+    detalles: draft.lineas.map((line) => ({
+      producto_id: line.producto.id,
+      cantidad: line.cantidad,
+      precio_unitario_esperado: line.precio_unitario_esperado,
+      ...(line.presentacion ? { presentacion_id: line.presentacion.id, unidad_esperada: line.producto.unidad, factor_esperado: line.presentacion.factor } : {}),
+    })),
+  })
 }

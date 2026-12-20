@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
@@ -59,10 +59,10 @@ function ContextDraft({ negocioId, children }: { negocioId: number; children: Re
       locked.current = false
       setBusy(false)
     },
-    agregar: (producto, cantidad) => update((value) => agregarLinea(value, negocioId, producto, cantidad)),
-    cambiarCantidad: (id, cantidad) => update((value) => cambiarCantidadLinea(value, id, cantidad)),
+    agregar: (producto, cantidad, presentacion) => update((value) => agregarLinea(value, negocioId, producto, cantidad, presentacion ?? null)),
+    cambiarCantidad: (id, cantidad, presentacionId) => update((value) => cambiarCantidadLinea(value, id, cantidad, presentacionId ?? null)),
     revisarProducto: (producto) => update((value) => revisarProductoLinea(value, negocioId, producto)),
-    quitar: (id) => update((value) => ({ ...value, lineas: value.lineas.filter((linea) => linea.producto.id !== id) })),
+    quitar: (id, presentacionId) => update((value) => ({ ...value, lineas: value.lineas.filter((linea) => !(linea.producto.id === id && (linea.presentacion?.id ?? null) === (presentacionId ?? null))) })),
     cambiarObservaciones: (texto) => update((value) => cambiarObservacionesDraft(value, texto)),
     vaciar: () => update(draftVacio),
   }

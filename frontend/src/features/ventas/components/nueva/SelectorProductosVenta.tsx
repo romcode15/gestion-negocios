@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+﻿import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Pagina } from '../../../../api/types'
 import { useConsultaContexto } from '../../../../app/providers/useConsultaContexto'
@@ -37,7 +37,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
     <section aria-label="Productos para vender">
       <h2>Productos para vender</h2>
       <form onSubmit={buscar} role="search" aria-label="Buscar productos">
-        <TextField label="Buscar por nombre o SKU" name="search" value={texto}
+        <TextField label="Buscar por nombre, SKU o código" name="search" value={texto}
           onChange={(e) => setTexto(e.target.value)} maxLength={150} autoComplete="off" />
         <Button type="submit">Buscar</Button>
       </form>
