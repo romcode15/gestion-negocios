@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+﻿import { useCallback, useEffect, useRef } from 'react'
 import { usePermiso } from '../../../../app/providers/SessionContext'
 import { useConsultaContexto } from '../../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../../app/providers/useConsultaContexto'
@@ -18,9 +18,6 @@ function formatearFecha(iso: string): string {
   return Number.isNaN(fecha.getTime()) ? iso : fecha.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 }
 
-// Kelvin/F8. Panel accesible (nunca diálogo): F9 montará el único FormModal
-// de anulación fuera de este panel. Los importes se muestran como cadenas
-// persistidas; nunca se recalculan ni se mezclan con el producto actual.
 export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarAnulacion, onCerrar }: Props) {
   const puedeRegistrar = usePermiso('registrar_venta')
   const puedeListar = usePermiso('listar_ventas')
@@ -33,8 +30,6 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
   }, [ventaId, puedeConsultar])
   const consulta = useConsultaContexto(cargar, refreshKey)
 
-  // F9 recibe el detalle canónico para su modal; al cambiar de selección,
-  // contexto o al producirse un error se entrega null sin filtrar datos previos.
   const notificarRef = useRef(onCargada)
   useEffect(() => { notificarRef.current = onCargada }, [onCargada])
   useEffect(() => {
@@ -46,7 +41,7 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
 
   const columnas: TableColumn<DetalleVenta>[] = [
     { key: 'sku', header: 'SKU', render: (linea) => linea.sku },
-    { key: 'nombre', header: 'Nombre', render: (linea) => linea.nombre },
+    { key: 'nombre', header: 'Nombre', render: (linea) => <>{linea.nombre}{linea.presentacion_nombre ? <div>Presentación: {linea.presentacion_nombre}</div> : null}</> },
     { key: 'unidad', header: 'Unidad', render: (linea) => linea.unidad },
     { key: 'cantidad', header: 'Cantidad', render: (linea) => linea.cantidad },
     { key: 'precio', header: 'Precio unitario', render: (linea) => linea.precio_unitario },
@@ -70,6 +65,7 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
         <dt>Clave de operación</dt><dd>{venta.clave_operacion}</dd>
         <dt>Observaciones</dt><dd>{venta.observaciones || 'Sin observaciones'}</dd>
       </dl>
+      {venta.requiere_asignacion_historica?.length > 0 && <p role="note">Esta venta tiene líneas con lotes históricos pendientes de asignación explícita.</p>}
       <div className="table-scroll" role="region" aria-label={'Líneas históricas de la venta ' + venta.id} tabIndex={0}>
         <table>
           <caption className="sr-only">Líneas históricas de la venta {venta.id}</caption>
@@ -79,6 +75,17 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
           </tr>)}</tbody>
         </table>
       </div>
+      {venta.detalles.some((l) => l.origen_stock === 'con_lotes' || l.presentacion_nombre) && <details>
+        <summary>Trazabilidad por línea</summary>
+        <ul>
+          {venta.detalles.map((linea) => (
+            <li key={linea.id}>
+              <strong>{linea.nombre}</strong> · base: {linea.cantidad_base} {linea.unidad} · factor: {linea.factor_conversion} · origen: {linea.origen_stock}
+              {linea.lotes.length > 0 && <ul>{linea.lotes.map((l) => <li key={l.asignacion_id}>Lote {l.codigo}{l.fecha_vencimiento ? ` (vence ${l.fecha_vencimiento})` : ''}: {l.cantidad}</li>)}</ul>}
+            </li>
+          ))}
+        </ul>
+      </details>}
       {venta.anulacion && <section role="group" aria-label="Anulación auditada">
         <h3>Anulación auditada</h3>
         <dl>

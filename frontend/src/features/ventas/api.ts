@@ -1,9 +1,8 @@
-import { request, contextoNegocio } from '../../api/client'
+﻿import { request, contextoNegocio } from '../../api/client'
 import { rutaConsulta, idRuta } from '../../api/query'
 import type { ListOptions, RequestOptions } from '../../api/contracts'
 import type { Pagina } from '../../api/types'
-import type { AnularVentaSolicitud, FiltrosProductosVenta, FiltrosVentas, MovimientoVenta, RegistrarVentaSolicitud, VentaDetalle, VentaProductoOpcion, VentaResumen } from './types'
-import type { LoteDevolucionOpcion } from './types'
+import type { AnularVentaSolicitud, FiltrosProductosVenta, FiltrosVentas, LoteDevolucionOpcion, MovimientoVenta, RegistrarVentaSolicitud, VentaDetalle, VentaProductoOpcion, VentaResumen } from './types'
 function base(negocioId: number) { return contextoNegocio(idRuta(negocioId)) + '/ventas/' }
 export function listarProductosVentaOpciones(negocioId: number, { signal, page = 1, ...filters }: ListOptions & FiltrosProductosVenta = {}): Promise<Pagina<VentaProductoOpcion>> {
   return request({ method: 'GET', path: rutaConsulta(base(negocioId) + 'productos/opciones/', { page, ...filters }), signal })
@@ -29,3 +28,6 @@ export function listarMovimientosVenta(negocioId: number, ventaId: number, { pag
 export function listarLotesDevolucionOpciones(negocioId: number, ventaId: number, detalleId: number, { signal, page = 1 }: ListOptions = {}): Promise<Pagina<LoteDevolucionOpcion>> {
   return request({ method: 'GET', path: rutaConsulta(base(negocioId) + idRuta(ventaId) + '/lotes-devolucion/opciones/', { detalle_id: idRuta(detalleId), page }), signal })
 }
+
+
+

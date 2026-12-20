@@ -1,10 +1,11 @@
-import type { ApiError } from '../../../../api/types'
+﻿import type { ApiError } from '../../../../api/types'
 import type { ProductoVentaDraft, VentaDraft, VentaDraftActions } from '../../draft'
+import type { PresentacionVentaOpcion } from '../../types'
 
 // Contratos de composición de F1. F2 define los DTO exactos; los genéricos
 // permiten a Kelvin usarlos sin duplicar VentaResumen/VentaDetalle aquí.
 export interface SelectorProductosVentaProps {
-  onAgregar: VentaDraftActions['agregar']
+  onAgregar: (producto: ProductoVentaDraft, presentacion?: PresentacionVentaOpcion | null) => void
   busy?: boolean
   productosEnCarrito?: readonly number[]
 }

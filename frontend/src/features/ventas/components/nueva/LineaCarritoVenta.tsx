@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { ApiException } from '../../../../api/errors'
 import { Button } from '../../../../components/ui/Button'
@@ -14,10 +14,8 @@ interface Props {
   onQuitar: CarritoVentaProps['onQuitar']
 }
 
-// Los datos cortos (unidad, precios, botón) no se parten en dos líneas; la tabla se desplaza en su contenedor.
 const SIN_CORTE = { whiteSpace: 'nowrap' } as const
 
-// La validación real es la de decimales.ts; aquí solo se redacta el motivo para la persona.
 function interpretarCantidad(texto: string, unidad: LineaVentaDraft['producto']['unidad']): { valor: string } | { error: string } {
   const limpio = texto.trim()
   if (!limpio) return { error: 'Escribe una cantidad.' }
@@ -35,6 +33,7 @@ function interpretarCantidad(texto: string, unidad: LineaVentaDraft['producto'][
 }
 
 function superaDisponible(linea: LineaVentaDraft): boolean {
+  if (linea.presentacion) return false
   try {
     const opciones = { escala: 3, precision: 14 }
     return aEnteroEscalado(linea.cantidad, opciones) > aEnteroEscalado(linea.producto.disponible, opciones)
@@ -48,14 +47,14 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
   const [texto, setTexto] = useState(linea.cantidad)
   const [previa, setPrevia] = useState(linea.cantidad)
   const [aviso, setAviso] = useState<string | null>(null)
-  // Si la cantidad cambia desde fuera (por ejemplo, el selector suma un duplicado), se refleja aquí.
   if (previa !== linea.cantidad) { setPrevia(linea.cantidad); setTexto(linea.cantidad); setAviso(null) }
-  const avisoId = 'cantidad-aviso-' + producto.id
+  const avisoId = 'cantidad-aviso-' + producto.id + '-' + (linea.presentacion?.id ?? 'base')
+  const unidadMostrada = linea.presentacion ? `presentación (${linea.presentacion.nombre})` : producto.unidad
 
   function aplicar() {
-    const resultado = interpretarCantidad(texto, producto.unidad)
+    const unidad = (linea.presentacion ? 'unidad' : producto.unidad) as LineaVentaDraft['producto']['unidad']
+    const resultado = interpretarCantidad(texto, unidad)
     if ('error' in resultado) {
-      // La cantidad válida anterior se conserva: lo mostrado siempre coincide con el borrador.
       setAviso('No se aplicó "' + texto + '": ' + resultado.error + ' Se conserva ' + linea.cantidad + '.')
       setTexto(linea.cantidad)
       return
@@ -63,7 +62,7 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
     setTexto(resultado.valor)
     if (resultado.valor === linea.cantidad) { setAviso(null); return }
     try {
-      onCambiarCantidad(producto.id, resultado.valor)
+      onCambiarCantidad(producto.id, resultado.valor, linea.presentacion?.id ?? null)
       setAviso(null)
     } catch (error) {
       setTexto(linea.cantidad)
@@ -78,14 +77,17 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
 
   return (
     <tr>
-      <td style={{ minWidth: '10rem' }}><strong>{producto.nombre}</strong> <span>({producto.sku})</span></td>
-      <td style={SIN_CORTE}>{producto.unidad}</td>
+      <td style={{ minWidth: '10rem' }}>
+        <strong>{producto.nombre}</strong> <span>({producto.sku})</span>
+        {linea.presentacion && <div>Presentación: {linea.presentacion.nombre} · factor {linea.presentacion.factor}</div>}
+      </td>
+      <td style={SIN_CORTE}>{unidadMostrada}</td>
       <td style={SIN_CORTE}>{linea.precio_unitario_esperado}</td>
       <td style={{ minWidth: '9rem' }}>
         <input
-          type="text" name={'cantidad-' + producto.id} value={texto} disabled={busy}
-          inputMode={producto.unidad === 'unidad' ? 'numeric' : 'decimal'} autoComplete="off"
-          aria-label={'Cantidad de ' + producto.nombre}
+          type="text" name={'cantidad-' + producto.id + '-' + (linea.presentacion?.id ?? 'base')} value={texto} disabled={busy}
+          inputMode={(linea.presentacion ? 'unidad' : producto.unidad) === 'unidad' ? 'numeric' : 'decimal'} autoComplete="off"
+          aria-label={'Cantidad de ' + producto.nombre + (linea.presentacion ? ' (' + linea.presentacion.nombre + ')' : '')}
           aria-invalid={aviso ? true : undefined} aria-describedby={aviso ? avisoId : undefined}
           style={{ minWidth: '6rem' }}
           onChange={(evento) => setTexto(evento.target.value)} onBlur={aplicar} onKeyDown={teclado}
@@ -95,8 +97,8 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
       </td>
       <td style={SIN_CORTE}>{subtotal ?? '—'}</td>
       <td style={SIN_CORTE}>
-        <Button type="button" disabled={busy} aria-label={'Quitar ' + producto.nombre + ' del carrito'}
-          onClick={() => onQuitar(producto.id)}>Quitar</Button>
+        <Button type="button" disabled={busy} aria-label={'Quitar ' + producto.nombre + (linea.presentacion ? ' (' + linea.presentacion.nombre + ')' : '') + ' del carrito'}
+          onClick={() => onQuitar(producto.id, linea.presentacion?.id ?? null)}>Quitar</Button>
       </td>
     </tr>
   )

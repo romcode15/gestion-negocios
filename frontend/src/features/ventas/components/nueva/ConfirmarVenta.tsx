@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { ApiException, isAbortError } from '../../../../api/errors'
 import { useSesion } from '../../../../app/providers/SessionContext'
 import { ApiFeedback } from '../../../../components/feedback/ApiFeedback'
@@ -16,17 +16,15 @@ function aApiException(error: unknown): ApiException {
   if (error instanceof ApiException) return error
   return new ApiException('unexpected_error', 'Ocurrió un error inesperado. Inténtalo de nuevo.', {}, 0)
 }
-// Precio cambiado: el servidor responde 409 (ajustar aquí si el código difiere).
 function esConflicto(error: ApiException): boolean {
   return error.status === 409 || error.code === 'conflict'
 }
-// Resultado incierto: el reintento manual reutiliza la misma clave.
 function esIncierto(error: ApiException): boolean {
   return error.code === 'network_error' || error.code === 'csrf_failed' || error.status === 0 || error.status >= 500
 }
 function calcularTotal(lineas: VentaDraft['lineas']): string | null {
   try {
-    return totalVenta(lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.producto.unidad)))
+    return totalVenta(lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, (linea.presentacion ? 'unidad' : linea.producto.unidad) as never)))
   } catch (error) {
     if (error instanceof ApiException) return null
     throw error
@@ -35,7 +33,6 @@ function calcularTotal(lineas: VentaDraft['lineas']): string | null {
 
 export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarEnvio, onTerminarEnvio, onRevisarProducto }: ConfirmarVentaProps) {
   const { negocioId } = useSesion()
-  // Una operación por pantalla: conserva la clave mientras el contenido no cambie.
   const [operacion] = useState(crearOperacionVenta)
   const [error, setError] = useState<ApiException | null>(null)
   const [enviado, setEnviado] = useState<VentaDraft | null>(null)
@@ -54,40 +51,33 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
   async function enviar() {
     if (negocioId === null) return
     let snapshot: VentaDraft
-    try {
-      snapshot = onIniciarEnvio() // bloqueo síncrono contra doble envío
-    } catch (cause) {
-      if (!isAbortError(cause)) setError(aApiException(cause))
-      return
-    }
+    try { snapshot = onIniciarEnvio() } catch (cause) { if (!isAbortError(cause)) setError(aApiException(cause)); return }
     const control = new AbortController()
     controlador.current = control
     setError(null)
     setEnviado(snapshot)
     try {
       const payload = operacion.preparar(solicitudDesdeDraft(snapshot))
-      // Un reintento puede conservar el cuerpo original aunque el usuario haya
-      // quitado/añadido las mismas líneas en otro orden. Los índices del error
-      // pertenecen a ese cuerpo congelado, no al orden actual del carrito.
-      const porProducto = new Map(snapshot.lineas.map((linea) => [linea.producto.id, linea]))
-      setEnviado({ ...snapshot, lineas: payload.detalles.map((linea) => ({
-        ...porProducto.get(linea.producto_id)!,
-        cantidad: linea.cantidad, precio_unitario_esperado: linea.precio_unitario_esperado,
-      })) })
+      const porProducto = new Map(snapshot.lineas.map((linea) => [linea.producto.id + ':' + (linea.presentacion?.id ?? 'base'), linea]))
+      setEnviado({ ...snapshot, lineas: payload.detalles.map((linea) => {
+        const key = linea.producto_id + ':' + (linea.presentacion_id ?? 'base')
+        const original = porProducto.get(key) ?? snapshot.lineas.find((l) => l.producto.id === linea.producto_id)!
+        return { ...original, cantidad: linea.cantidad, precio_unitario_esperado: linea.precio_unitario_esperado }
+      }) })
       const respuesta = await registrarVenta(negocioId, payload, { signal: control.signal })
       if (control.signal.aborted) return
       setVenta(respuesta)
       setConflicto(false)
-      terminar(true) // limpia el carrito una sola vez
+      terminar(true)
     } catch (cause) {
       if (isAbortError(cause) || control.signal.aborted) return
       const fallo = aApiException(cause)
       if (esConflicto(fallo)) {
-        operacion.nueva() // el siguiente envío llevará clave nueva
+        operacion.nueva()
         setConflicto(true); setRevisado(false); setCambios([])
       }
       setError(fallo)
-      terminar(false) // el carrito se conserva
+      terminar(false)
     }
   }
 
@@ -97,10 +87,19 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     controlador.current = control
     setRevisando(true)
     try {
-      const lineas = draft.lineas
-      const actuales = await Promise.all(lineas.map((linea) => obtenerProductoVenta(negocioId, linea.producto.id, { signal: control.signal })))
+      const ids = [...new Set(draft.lineas.map((linea) => linea.producto.id))]
+      const actuales = await Promise.all(ids.map((id) => obtenerProductoVenta(negocioId, id, { signal: control.signal })))
       if (control.signal.aborted) return
-      setCambios(actuales.filter((actual, i) => actual.precio_venta !== lineas[i].precio_unitario_esperado))
+      const porId = new Map(actuales.map((p) => [p.id, p]))
+      const cambiados = actuales.filter((actual) => draft.lineas.some((linea) => {
+        if (linea.producto.id !== actual.id) return false
+        const pres = linea.presentacion ? (actual.presentaciones ?? []).find((p) => p.id === linea.presentacion?.id) : null
+        const precio = pres ? pres.precio_venta : actual.precio_venta
+        return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres)
+      }))
+      // keep porId use to avoid lint confusion
+      void porId
+      setCambios(cambiados)
       setRevisado(true)
       setError(null)
     } catch (cause) {
@@ -111,7 +110,6 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     }
   }
 
-  // Nunca se acepta un precio nuevo solo: el usuario lo pide fila por fila.
   function aceptarPrecio(producto: ProductoVentaDraft) {
     try {
       onRevisarProducto(producto)
@@ -133,9 +131,12 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
   if (negocioId === null) return null
   if (venta) return <ResultadoVenta venta={venta} onNuevaVenta={nuevaVenta} />
 
-  const cambiosVigentes = cambios.filter((actual) => draft.lineas.some((linea) => (
-    linea.producto.id === actual.id && linea.precio_unitario_esperado !== actual.precio_venta
-  )))
+  const cambiosVigentes = cambios.filter((actual) => draft.lineas.some((linea) => {
+    if (linea.producto.id !== actual.id) return false
+    const pres = linea.presentacion ? (actual.presentaciones ?? []).find((p) => p.id === linea.presentacion?.id) : null
+    const precio = pres ? pres.precio_venta : actual.precio_venta
+    return precio !== linea.precio_unitario_esperado || (!!linea.presentacion && !pres)
+  }))
   const bloqueado = conflicto && !(revisado && cambiosVigentes.length === 0)
   const total = calcularTotal(draft.lineas)
   const erroresFila = error && enviado
@@ -157,7 +158,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
       {erroresFila.length > 0 && (
         <ul aria-label="Errores por producto">
           {erroresFila.map(({ linea, errores }) => (
-            <li key={linea.producto.id}>{linea.producto.nombre}: {Object.values(errores).flat().join(' ')}</li>
+            <li key={linea.producto.id + ':' + (linea.presentacion?.id ?? 'base')}>{linea.producto.nombre}{linea.presentacion ? ` (${linea.presentacion.nombre})` : ''}: {Object.values(errores).flat().join(' ')}</li>
           ))}
         </ul>
       )}
@@ -166,20 +167,17 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
       )}
       {conflicto && (
         <div role="group" aria-label="Precio cambiado">
-          <p>El precio de algún producto cambió. Revisa los precios antes de volver a enviar.</p>
+          <p>El precio, presentación, disponibilidad o configuración cambió. Revisa antes de volver a enviar.</p>
           {!revisado && <Button type="button" disabled={busy} pending={revisando} pendingLabel="Revisando…" onClick={() => { void revisarPrecios() }}>Revisar precios</Button>}
           {revisado && cambiosVigentes.length === 0 && <p role="status">Precios revisados. Ya puedes enviar de nuevo.</p>}
           {cambiosVigentes.length > 0 && (
             <ul>
-              {cambiosVigentes.map((actual) => {
-                const anterior = draft.lineas.find((linea) => linea.producto.id === actual.id)?.precio_unitario_esperado
-                return (
-                  <li key={actual.id}>
-                    {actual.nombre}: {anterior} → {actual.precio_venta}{' '}
-                    <Button type="button" disabled={busy} onClick={() => aceptarPrecio(actual)}>Aceptar precio nuevo</Button>
-                  </li>
-                )
-              })}
+              {cambiosVigentes.map((actual) => (
+                <li key={actual.id}>
+                  {actual.nombre}: revisar precio/configuración actual{' '}
+                  <Button type="button" disabled={busy} onClick={() => aceptarPrecio(actual)}>Aceptar estado actual</Button>
+                </li>
+              ))}
             </ul>
           )}
         </div>
