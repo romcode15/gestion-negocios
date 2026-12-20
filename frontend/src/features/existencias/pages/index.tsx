@@ -1,6 +1,7 @@
-import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
+﻿import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
 import { ListaExistencias } from '../components/ListaExistencias'
+import { VencimientosPanel } from '../components/VencimientosPanel'
 
 export function ExistenciasPage() {
   const { negocioId } = useSesion()
@@ -17,5 +18,8 @@ export function ExistenciasPage() {
 function ExistenciasNegocio() {
   const puedeConsultar = usePermiso('consultar_existencias')
   if (!puedeConsultar) return <AccessDenied />
-  return <ListaExistencias />
+  return <>
+    <ListaExistencias />
+    <VencimientosPanel />
+  </>
 }
