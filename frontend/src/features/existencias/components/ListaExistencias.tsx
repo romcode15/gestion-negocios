@@ -1,14 +1,17 @@
-import { useCallback, useState } from 'react'
+﻿import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Pagina } from '../../../api/types'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
 import { Button } from '../../../components/ui/Button'
-import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
 import { TextField } from '../../../components/ui/TextField'
+import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
+import { EmptyState, Loading } from '../../../components/feedback/Feedback'
 import { listarExistencias } from '../api'
 import type { Existencia, FiltrosExistencias } from '../types'
+import { LotesProductoPanel } from './LotesProductoPanel'
+import { TransicionarLotesModal } from './TransicionarLotesModal'
 
 type Tri = '' | 'true' | 'false'
 
@@ -22,6 +25,9 @@ export function ListaExistencias() {
   const [bajo, setBajo] = useState<Tri>('')
   const [errorCategoria, setErrorCategoria] = useState<string[]>([])
   const [filtros, setFiltros] = useState<FiltrosExistencias>({})
+  const [seleccionada, setSeleccionada] = useState<Existencia | null>(null)
+  const [transicion, setTransicion] = useState<Existencia | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const cargar = useCallback(
     ({ negocioId, signal }: ContextoConsulta): Promise<Pagina<Existencia> | null> =>
@@ -47,6 +53,8 @@ export function ListaExistencias() {
     setPage(1)
   }
 
+  const seleccionadaActual = seleccionada && data?.results.find((e) => e.id === seleccionada.id) ? { ...seleccionada, ...data.results.find((e) => e.id === seleccionada.id) } : seleccionada
+
   return (
     <>
       <form onSubmit={aplicar} role="search" aria-label="Filtrar existencias">
@@ -69,27 +77,50 @@ export function ListaExistencias() {
         <Button type="submit">Filtrar</Button>
       </form>
 
-      <PaginatedTable
-        title="Existencias del negocio activo"
-        loadingLabel="Cargando existencias…"
-        emptyTitle="No hay existencias"
-        page={page}
-        pagina={data}
-        pending={pending}
-        error={error}
-        onPage={setPage}
-        onRetry={reintentar}
-        rowKey={(e) => e.id}
-        columns={[
-          { key: 'producto', header: 'Producto', render: (e) => e.producto.nombre },
-          { key: 'sku', header: 'SKU', render: (e) => e.producto.sku },
-          { key: 'categoria', header: 'Categoría', render: (e) => e.producto.categoria_nombre },
-          { key: 'saldo', header: 'Saldo', render: (e) => `${e.cantidad} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
-          { key: 'minimo', header: 'Mínimo', render: (e) => `${e.stock_minimo} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
-          { key: 'bajo', header: 'Alerta', render: (e) => (e.bajo_minimo ? <strong>Bajo el mínimo</strong> : 'Normal') },
-          { key: 'estado', header: 'Estado', render: (e) => (e.producto.activo ? 'Activo' : 'Inactivo') },
-        ]}
-      />
+      {pending && <Loading>Cargando existencias…</Loading>}
+      {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
+      {!pending && !error && data && data.results.length === 0 && <EmptyState title="No hay existencias" />}
+      {!pending && !error && data && data.results.length > 0 && (
+        <div className="table-scroll" role="region" aria-label="Existencias del negocio activo" tabIndex={0}>
+          <table>
+            <caption className="sr-only">Existencias del negocio activo</caption>
+            <thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th>Saldo</th><th>Vendible</th><th>Mínimo</th><th>Alerta</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+              {data.results.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.producto.nombre}</td>
+                  <td>{e.producto.sku}</td>
+                  <td>{e.producto.categoria_nombre}</td>
+                  <td>{e.cantidad} {ETIQUETA_UNIDAD[e.producto.unidad]}</td>
+                  <td>{e.control_lotes ? `${e.vendible} ${ETIQUETA_UNIDAD[e.producto.unidad]}` : '—'}</td>
+                  <td>{e.stock_minimo} {ETIQUETA_UNIDAD[e.producto.unidad]}</td>
+                  <td>{e.bajo_minimo ? <strong>Bajo el mínimo</strong> : 'Normal'}</td>
+                  <td>{e.producto.activo ? 'Activo' : 'Inactivo'}</td>
+                  <td><Button type="button" onClick={() => setSeleccionada((cur) => cur?.id === e.id ? null : e)} aria-expanded={seleccionada?.id === e.id}>{seleccionada?.id === e.id ? 'Ocultar lotes' : 'Ver lotes'}</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data && (data.previous !== null || data.next !== null) && (
+        <p>
+          <Button type="button" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>Anterior</Button>{' '}
+          <span>Página {page}</span>{' '}
+          <Button type="button" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
+        </p>
+      )}
+
+      {seleccionadaActual && (
+        <LotesProductoPanel key={seleccionadaActual.id} existencia={seleccionadaActual} refreshKey={refreshKey}
+          onTransicionar={(e) => setTransicion(e)} />
+      )}
+
+      {transicion && (
+        <TransicionarLotesModal existencia={transicion}
+          onClose={() => setTransicion(null)}
+          onDone={() => { setTransicion(null); setRefreshKey((k) => k + 1); reintentar() }} />
+      )}
     </>
   )
 }
