@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 
 from desarrollo.ampliaciones.archivos import aplicar_archivos
 from desarrollo.ampliaciones.catalogos import aplicar_catalogos
+from desarrollo.ampliaciones.clientes import aplicar_clientes
 from desarrollo.ampliaciones.inventario import aplicar_inventario
 from desarrollo.ampliaciones.productos import aplicar_productos
 from desarrollo.services import cargar_desarrollo
@@ -17,6 +18,7 @@ from desarrollo.services import cargar_desarrollo
 PASOS_FASE4 = (
     ("catalogos", aplicar_catalogos), ("productos", aplicar_productos),
     ("archivos", aplicar_archivos), ("inventario", aplicar_inventario),
+    ("clientes", aplicar_clientes),
 )
 
 
@@ -28,7 +30,7 @@ class Command(BaseCommand):
         parser.add_argument("--json", action="store_true", help="Mostrar el manifiesto de IDs, sin contraseñas.")
         parser.add_argument(
             "--ampliar-fase4", action="store_true",
-            help="Aplicar los pasos versionados de fase 4 (catálogos, productos, archivos y 80 lotes) sobre la carga v1.",
+            help="Aplicar los pasos versionados de fase 4 (catálogos, productos, archivos, 80 lotes y clientes) sobre la carga v1.",
         )
 
     def handle(self, *args, **options):
@@ -60,6 +62,6 @@ class Command(BaseCommand):
         if ampliaciones:
             for nombre, datos in ampliaciones.items():
                 self.stdout.write(f"Paso {nombre}: {'aplicado ahora' if datos['aplicado_ahora'] else 'ya aplicado, sin escrituras'} (fecha base {datos['fecha_base']}).")
-            self.stdout.write("Fase 4: catálogos, productos F4, archivos y 80 lotes con ventas por presentación y lote.")
+            self.stdout.write("Fase 4: catálogos, productos F4, archivos, 80 lotes con ventas por presentación y lote, y 15 clientes.")
         else:
             self.stdout.write("Versión 1: unidades unidad/kg/litro. Use --ampliar-fase4 para catálogos, archivos y 80 lotes de fase 4.")

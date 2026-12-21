@@ -179,6 +179,7 @@ Implementado en `desarrollo/ampliaciones/inventario.py` (`aplicar_inventario()`)
 - **Fechas (relativas a la `fecha_base` del paso de catálogos, no renovables):** vencidos (−30, −7 y −1 días), próximos (+6, +12 y +20), vigentes (+150 a +260) y lejanos (+330 a +400). Así el stock físico difiere del vendible. Los lotes F4 de las entradas usan solo fechas vigentes.
 - **Configuración:** tienda y ferretería habilitan lotes y vencimientos con el servicio de configuración. Solo ocurre si su configuración sigue como la dejó B5 (versión 1); si la editaste, el paso se detiene sin sobrescribirla.
 - **Ventas y anulaciones:** 9 ventas con presentaciones y FEFO que cruzan lotes (por ejemplo 24 botellas, 8 galones o 12 frascos de 1 L); la primera de cada negocio se anula y vuelve a sus lotes originales. Las 40 ventas v1 y sus 10 anulaciones no se modifican.
+- **Clientes:** 15 clientes ficticios (5 + 1 inactivo en tienda, 5 en ferretería, 3 + 1 inactivo en farmacia) creados con el servicio real. Un documento se repite entre tienda y ferretería para comprobar el aislamiento. Una base que ya tenía los pasos anteriores solo agrega este paso al repetir el comando.
 - **Homónimos:** los códigos de lote (`L1-DEMO-005`, `F4-L1`) se repiten entre negocios para comprobar el aislamiento.
 - **Si el saldo local no alcanza** el escenario (por ejemplo, alguien vendió o ajustó el stock), el paso se detiene, revierte todo y explica el motivo. No repone stock en silencio. Repetirlo no escribe ni restaura ediciones.
 
