@@ -2,7 +2,7 @@
 
 Sistema web multi-tenant desarrollado para la materia de Aplicaciones Web. Permite gestionar distintos negocios desde una misma plataforma, como tiendas, ferreterías, farmacias y restaurantes.
 
-Las fases 1 y 2 cubren usuarios, negocios, roles, permisos, catálogo e inventario. La fase 3 incorpora ventas, carrito, consultas y anulación total con devolución de existencias, integrados por HTTP entre React, Django y PostgreSQL.
+Las fases 1 y 2 cubren usuarios, negocios, roles, permisos, catálogo e inventario. La fase 3 incorpora ventas, carrito, consultas y anulación total con devolución de existencias, integrados por HTTP entre React, Django y PostgreSQL. La fase 4 agrega configuración avanzada de productos, gestión por lotes, catálogos de marcas y fabricantes, y administración de sucursales desde la sede principal.
 
 ## Funcionamiento del sistema
 
@@ -63,7 +63,7 @@ La **Fase 0** prepara el modelo base de usuario y las tablas que requiere Django
 
 La combinación `(usuario_id, negocio_id)` es única en `membresia`. Una cuenta puede pertenecer a varios negocios y tiene un rol en cada uno. Los permisos que un administrador puede delegar se limitan a su ámbito.
 
-Las fases 2 y 3 ya incorporan categorías, productos, existencias, movimientos, ventas y detalles de venta. La fase 4 amplía ese modelo con configuración opcional de productos e inventario por lote, conservando los datos anteriores.
+Las fases 2 y 3 ya incorporan categorías, productos, existencias, movimientos, ventas y detalles de venta. La fase 4 amplía ese modelo con configuración opcional de productos e inventario por lote, sucursales con su administrador local y permisos propios, conservando los datos anteriores.
 
 ## Roles del equipo
 
@@ -108,7 +108,7 @@ Seguir la [guía de GitHub del equipo](guiagithub.md) para nombres de ramas, com
 - **Fase 1 · Usuarios, negocios, roles y membresías.** Tres integrantes trabajan en backend y tres en frontend. El flujo se completa cuando el superadministrador crea un negocio y asigna a su administrador, y este crea un rol con permisos y lo asigna a un usuario mediante su membresía.
 - **Fase 2 · Catálogo e inventario básico.** Integrada en `dev`: categorías, productos, existencias, entradas, salidas, ajustes e historial por negocio. El [contrato común](fase2.md) conserva campos, rutas, permisos y dependencias. Guías de [backend](backend/fase2.md) y [frontend](frontend/fase2.md).
 - **Fase 3 · Ventas e integración con inventario.** Integrada en `dev`: confirmación multilínea, anulación total, snapshots de precios, permisos y trazabilidad, con integración HTTP. [Contrato común](fase3.md) y guías de [backend](backend/fase3.md) y [frontend](frontend/fase3.md).
-- **Fase 4 · Aplicación funcional y catálogo configurable.** La [guía de la fase](fase4.md) define alcance, reglas, reparto y dependencias: backend primero y frontend después de su cierre. Todas las pantallas operan por HTTP con los datos del [seeder](backend/SEED_DESARROLLO.md); las nuevas capacidades se implementan en los issues de esta fase.
+- **Fase 4 · Aplicación funcional y catálogo configurable.** Integrada en `dev`: configuración de productos por negocio (unidades, lotes, alertas de vencimiento y transición), catálogos de marcas y fabricantes, archivos privados de productos, ajustes de inventario avanzados y administración de sucursales desde la sede principal. La [guía de la fase](fase4.md) describe alcance, reglas y dependencias.
 - **Fase 5 · Revisión visual y pruebas de uso.** Verificación de presentación, accesibilidad y experiencia sobre los flujos funcionales conectados que entrega fase 4.
 
 El [cierre backend #123](backend/CIERRE_FASE4.md) documenta cómo comprobar desde
