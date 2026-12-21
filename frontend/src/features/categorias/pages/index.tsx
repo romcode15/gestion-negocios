@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
 import { Button } from '../../../components/ui/Button'
+import { PageHeading } from '../../../components/ui/PageHeading'
 import { TextField } from '../../../components/ui/TextField'
 import { CategoriaModal } from '../components/CategoriaModal'
 import type { ModoModal } from '../components/CategoriaModal'
@@ -13,10 +14,11 @@ export function CategoriasPage() {
   const { negocioId } = useSesion()
   return (
     <section>
-      <h1>Categorías</h1>
       {negocioId === null
-        ? <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus categorías.</EmptyState>
-        // key: al cambiar de negocio se reinician modal, filtros, páginas y mensajes.
+        ? <>
+            <PageHeading title="Categorías" description="Organiza las categorías y atributos de los productos del negocio activo." eyebrow="CATÁLOGO" />
+            <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus categorías.</EmptyState>
+          </>
         : <CategoriasNegocio key={negocioId} />}
     </section>
   )
@@ -33,8 +35,12 @@ function CategoriasNegocio() {
   const [errorId, setErrorId] = useState<string[]>([])
   const [atributosDe, setAtributosDe] = useState<Categoria | null>(null)
 
-  if (!puedeListar && !puedeCrear && !puedeEditar) return <AccessDenied />
-  // listar_categorias o editar_categoria permiten consultar atributos; solo editar_categoria los cambia.
+  if (!puedeListar && !puedeCrear && !puedeEditar) {
+    return <>
+      <PageHeading title="Categorías" description="Organiza las categorías y atributos de los productos del negocio activo." eyebrow="CATÁLOGO" />
+      <AccessDenied />
+    </>
+  }
   const puedeVerAtributos = puedeListar || puedeEditar
 
   function abrirPorId(evento: React.FormEvent<HTMLFormElement>) {
@@ -51,11 +57,16 @@ function CategoriasNegocio() {
 
   return (
     <>
-      {puedeCrear && (
-        <p>
-          <Button type="button" onClick={() => { setMensaje(null); setModal({ modo: 'crear' }) }}>Crear categoría</Button>
-        </p>
-      )}
+      <PageHeading
+        title="Categorías"
+        description="Organiza las categorías y atributos de los productos del negocio activo."
+        eyebrow="CATÁLOGO"
+        actions={puedeCrear ? (
+          <Button type="button" variant="primary" onClick={() => { setMensaje(null); setModal({ modo: 'crear' }) }}>
+            Crear categoría
+          </Button>
+        ) : undefined}
+      />
       {mensaje && <p role="status">{mensaje}</p>}
 
       {puedeListar
@@ -63,11 +74,11 @@ function CategoriasNegocio() {
             onEditar={puedeEditar ? (c) => { setMensaje(null); setModal({ modo: 'editar', id: c.id }) } : null}
             onAtributos={puedeVerAtributos ? (c) => { setMensaje(null); setAtributosDe(c) } : null} />
         : puedeEditar && (
-          <form onSubmit={abrirPorId}>
+          <form className="inline-id-form" onSubmit={abrirPorId}>
             <p>No tienes permiso para listar categorías. Puedes editar una categoría si conoces su ID.</p>
             <TextField label="ID de la categoría" name="categoria_id" inputMode="numeric"
               value={idTexto} onChange={(e) => setIdTexto(e.target.value)} errors={errorId} autoComplete="off" />
-            <Button type="submit">Abrir categoría</Button>
+            <Button type="submit" variant="primary">Abrir categoría</Button>
           </form>
         )}
 

@@ -52,14 +52,20 @@ function ContenidoMovimientos() {
   }
 
   return <>
-    <PageHeading title="Movimientos de inventario" description="Registra entradas, salidas y ajustes del negocio activo." />
+    <PageHeading
+      title="Movimientos de inventario"
+      description="Registra entradas, salidas y ajustes del negocio activo."
+      eyebrow="INVENTARIO"
+      actions={(puedeEntrada || puedeSalida || puedeAjustar) ? (
+        <div className="movimientos-acciones">
+          {puedeEntrada && <Button variant="primary" aria-label="Registrar entrada" onClick={() => setAccion('entrada')}>Entrada</Button>}
+          {puedeSalida && <Button variant="secondary" aria-label="Registrar salida" onClick={() => setAccion('salida')}>Salida</Button>}
+          {puedeAjustar && <Button variant="secondary" aria-label="Ajustar inventario" onClick={() => setAccion('ajuste')}>Ajustar</Button>}
+        </div>
+      ) : undefined}
+    />
     {mensaje && <p role="status">{mensaje}</p>}
     {negocioId === null && <p className="feedback" role="note">Selecciona un negocio activo para registrar movimientos.</p>}
-    {(puedeEntrada || puedeSalida || puedeAjustar) && <div className="movimientos-acciones">
-      {puedeEntrada && <Button aria-label="Registrar entrada" onClick={() => setAccion('entrada')}>Entrada</Button>}
-      {puedeSalida && <Button aria-label="Registrar salida" onClick={() => setAccion('salida')}>Salida</Button>}
-      {puedeAjustar && <Button aria-label="Ajustar inventario" onClick={() => setAccion('ajuste')}>Ajustar</Button>}
-    </div>}
     {!puedeEntrada && !puedeSalida && !puedeAjustar && <p className="feedback" role="note">No tienes permiso para registrar entradas ni salidas. Tampoco para ajustar inventario.</p>}
     {accion === 'entrada' && <RegistrarMovimientoModal tipo="entrada" negocioId={negocioId}
       onRegistrado={trasRegistrar} onClose={() => setAccion(null)} />}

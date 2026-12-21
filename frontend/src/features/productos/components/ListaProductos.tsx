@@ -4,9 +4,10 @@ import { ApiException } from '../../../api/errors'
 import type { Pagina } from '../../../api/types'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
-import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import { listarProductos } from '../api'
 import type { FiltrosProductos, Producto } from '../types'
@@ -79,7 +80,7 @@ export function ListaProductos({ onEditar, onPresentaciones = null, onFicha = nu
 
   return (
     <>
-      <form onSubmit={aplicar} role="search" aria-label="Filtrar productos">
+      <FilterBar ariaLabel="Filtrar productos" onSubmit={aplicar}>
         <TextField label="Buscar por nombre o SKU" name="search" value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)} maxLength={150} autoComplete="off" />
         <TextField label="ID de categoría" name="categoria_id" inputMode="numeric" value={categoriaTexto}
@@ -95,8 +96,7 @@ export function ListaProductos({ onEditar, onPresentaciones = null, onFicha = nu
           <option value="true">Activos</option>
           <option value="false">Inactivos</option>
         </SelectField>
-        <Button type="submit">Filtrar</Button>
-      </form>
+      </FilterBar>
 
       <PaginatedTable
         title="Productos del negocio activo"
@@ -116,17 +116,40 @@ export function ListaProductos({ onEditar, onPresentaciones = null, onFicha = nu
           { key: 'unidad', header: 'Unidad', render: (p) => p.unidad },
           { key: 'precio', header: 'Precio', render: (p) => p.precio_venta },
           { key: 'minimo', header: 'Mínimo', render: (p) => p.stock_minimo },
-          { key: 'estado', header: 'Estado', render: (p) => (p.activo ? 'Activo' : 'Inactivo') },
+          { key: 'estado', header: 'Estado', render: (p) => <StatusBadge active={p.activo} /> },
           ...(onEditar || onPresentaciones || onFicha
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (p: Producto) => (
-                  <>
-                    {onFicha && <Button type="button" onClick={() => onFicha(p)} aria-label={`Ficha de ${p.nombre}`}>Ficha</Button>}
-                    {onEditar && <Button type="button" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`}>Editar</Button>}
-                    {onPresentaciones && <Button type="button" onClick={() => onPresentaciones(p)} aria-label={`Presentaciones de ${p.nombre}`}>Presentaciones</Button>}
-                  </>
+                  <div className="table-actions">
+                    {onFicha && (
+                      <button type="button" className="btn-icon" onClick={() => onFicha(p)} aria-label={`Ver ficha de ${p.nombre}`} title="Ver ficha">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
+                    )}
+                    {onEditar && (
+                      <button type="button" className="btn-icon" onClick={() => onEditar(p)} aria-label={`Editar ${p.nombre}`} title="Editar">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z" />
+                        </svg>
+                      </button>
+                    )}
+                    {onPresentaciones && (
+                      <button type="button" className="btn-icon" onClick={() => onPresentaciones(p)} aria-label={`Presentaciones de ${p.nombre}`} title="Presentaciones">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="2" y="7" width="20" height="14" rx="2" />
+                          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                          <line x1="12" y1="12" x2="12" y2="17" />
+                          <line x1="9.5" y1="14.5" x2="14.5" y2="14.5" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                 ),
               }]
             : []),

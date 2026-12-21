@@ -121,7 +121,7 @@ try {
   html = render(MembresiasPage, {}, ['listar_membresias', 'crear_membresia', 'asignar_rol'])
   assert.match(html, /Incorporar miembro/)
   assert.match(html, /Cargando membresías/)
-  assert.match(html, /Cargando roles/)
+  assert.doesNotMatch(html, /<form /)
   assert.doesNotMatch(html, /No tienes permiso para consultar los roles asignables/)
   console.log('OK render: tabla con username/rol/estado, estados de carga y vacío, permisos por acción y modos del formulario.')
 

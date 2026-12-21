@@ -1,13 +1,13 @@
-﻿import { useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Pagina } from '../../../api/types'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
-import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
+import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
-import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
-import { EmptyState, Loading } from '../../../components/feedback/Feedback'
 import { listarExistencias } from '../api'
 import type { Existencia, FiltrosExistencias } from '../types'
 import { LotesProductoPanel } from './LotesProductoPanel'
@@ -57,7 +57,7 @@ export function ListaExistencias() {
 
   return (
     <>
-      <form onSubmit={aplicar} role="search" aria-label="Filtrar existencias">
+      <FilterBar ariaLabel="Filtrar existencias" onSubmit={aplicar}>
         <TextField label="Buscar por nombre o SKU" name="search" value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)} maxLength={150} autoComplete="off" />
         <TextField label="ID de categoría" name="categoria_id" inputMode="numeric" value={categoriaTexto}
@@ -74,42 +74,45 @@ export function ListaExistencias() {
           <option value="true">Bajo el mínimo</option>
           <option value="false">En o sobre el mínimo</option>
         </SelectField>
-        <Button type="submit">Filtrar</Button>
-      </form>
+      </FilterBar>
 
-      {pending && <Loading>Cargando existencias…</Loading>}
-      {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
-      {!pending && !error && data && data.results.length === 0 && <EmptyState title="No hay existencias" />}
-      {!pending && !error && data && data.results.length > 0 && (
-        <div className="table-scroll" role="region" aria-label="Existencias del negocio activo" tabIndex={0}>
-          <table>
-            <caption className="sr-only">Existencias del negocio activo</caption>
-            <thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th>Saldo</th><th>Vendible</th><th>Mínimo</th><th>Alerta</th><th>Estado</th><th>Acciones</th></tr></thead>
-            <tbody>
-              {data.results.map((e) => (
-                <tr key={e.id}>
-                  <td>{e.producto.nombre}</td>
-                  <td>{e.producto.sku}</td>
-                  <td>{e.producto.categoria_nombre}</td>
-                  <td>{e.cantidad} {ETIQUETA_UNIDAD[e.producto.unidad]}</td>
-                  <td>{e.control_lotes ? `${e.vendible} ${ETIQUETA_UNIDAD[e.producto.unidad]}` : '—'}</td>
-                  <td>{e.stock_minimo} {ETIQUETA_UNIDAD[e.producto.unidad]}</td>
-                  <td>{e.bajo_minimo ? <strong>Bajo el mínimo</strong> : 'Normal'}</td>
-                  <td>{e.producto.activo ? 'Activo' : 'Inactivo'}</td>
-                  <td><Button type="button" onClick={() => setSeleccionada((cur) => cur?.id === e.id ? null : e)} aria-expanded={seleccionada?.id === e.id}>{seleccionada?.id === e.id ? 'Ocultar lotes' : 'Ver lotes'}</Button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data && (data.previous !== null || data.next !== null) && (
-        <p>
-          <Button type="button" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>Anterior</Button>{' '}
-          <span>Página {page}</span>{' '}
-          <Button type="button" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
-        </p>
-      )}
+      <PaginatedTable
+        title="Existencias del negocio activo"
+        loadingLabel="Cargando existencias…"
+        emptyTitle="No hay existencias"
+        page={page}
+        pagina={data}
+        pending={pending}
+        error={error}
+        onPage={setPage}
+        onRetry={reintentar}
+        rowKey={(e) => e.id}
+        columns={[
+          { key: 'producto', header: 'Producto', render: (e) => e.producto.nombre },
+          { key: 'sku', header: 'SKU', render: (e) => e.producto.sku },
+          { key: 'categoria', header: 'Categoría', render: (e) => e.producto.categoria_nombre },
+          { key: 'saldo', header: 'Saldo', render: (e) => `${e.cantidad} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
+          { key: 'vendible', header: 'Vendible', render: (e) => (e.control_lotes ? `${e.vendible} ${ETIQUETA_UNIDAD[e.producto.unidad]}` : '—') },
+          { key: 'minimo', header: 'Mínimo', render: (e) => `${e.stock_minimo} ${ETIQUETA_UNIDAD[e.producto.unidad]}` },
+          { key: 'alerta', header: 'Alerta', render: (e) => e.bajo_minimo ? <StatusBadge label="Bajo el mínimo" tone="warning" /> : <StatusBadge label="Normal" tone="neutral" /> },
+          { key: 'estado', header: 'Estado', render: (e) => <StatusBadge active={e.producto.activo} /> },
+          { key: 'acciones', header: 'Acciones', render: (e) => (
+            <button
+              type="button"
+              className={`btn-icon ${seleccionada?.id === e.id ? 'btn-icon-success' : ''}`}
+              onClick={() => setSeleccionada((cur) => cur?.id === e.id ? null : e)}
+              aria-expanded={seleccionada?.id === e.id}
+              aria-label={seleccionada?.id === e.id ? `Ocultar lotes de ${e.producto.nombre}` : `Ver lotes de ${e.producto.nombre}`}
+              title={seleccionada?.id === e.id ? 'Ocultar lotes' : 'Ver lotes'}
+            >
+              {seleccionada?.id === e.id
+                ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="2" y1="2" x2="22" y2="22" /></svg>
+                : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+              }
+            </button>
+          ) },
+        ]}
+      />
 
       {seleccionadaActual && (
         <LotesProductoPanel key={seleccionadaActual.id} existencia={seleccionadaActual} refreshKey={refreshKey}

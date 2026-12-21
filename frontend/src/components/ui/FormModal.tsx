@@ -28,8 +28,8 @@ export function FormModal({ onSubmit, pending = false, actionText, pendingText =
       {error && <div ref={summary} tabIndex={-1} aria-label="Errores del formulario"><ApiFeedback error={error} /></div>}
       <fieldset className="form-modal-fields" disabled={pending}>{children}</fieldset>
       <footer className="modal-actions">
-        <Button type="button" className="modal-cancel" disabled={pending} onClick={modalProps.onClose}>{cancelText}</Button>
-        <Button type="submit" disabled={submitDisabled} pending={pending} pendingLabel={pendingText}>{actionText}</Button>
+        <Button type="button" variant="secondary" className="modal-cancel" disabled={pending} onClick={modalProps.onClose}>{cancelText}</Button>
+        <Button type="submit" variant="primary" disabled={submitDisabled} pending={pending} pendingLabel={pendingText}>{actionText}</Button>
       </footer>
     </form>
   </Modal>

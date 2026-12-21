@@ -1,3 +1,4 @@
+import { Button } from '../../../components/ui/Button'
 import { Loading, EmptyState, ErrorMessage } from '../../../components/feedback/Feedback'
 import { usePermisosDelegables } from './usePermisosDelegables'
 
@@ -17,7 +18,7 @@ export function PermisosSelector({ seleccionados, onChange, disabled = false, er
     return (
       <>
         <ErrorMessage>{error.detail}</ErrorMessage>
-        <button type="button" onClick={reintentar}>Reintentar</button>
+        <Button type="button" variant="secondary" size="sm" onClick={reintentar}>Reintentar</Button>
       </>
     )
   }

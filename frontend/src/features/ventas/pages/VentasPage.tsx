@@ -85,12 +85,12 @@ export function VentasPage() {
       refreshKey={refreshKey}
       onSeleccionar={alSeleccionar}
     />}
-    {puedeAbrirPorId && <form onSubmit={abrirPorId} aria-label="Abrir venta por ID">
+    {puedeAbrirPorId && <form className="inline-id-form" onSubmit={abrirPorId} aria-label="Abrir venta por ID">
       <h2>Abrir una venta por ID conocido</h2>
       <TextField id="venta-id-conocida" name="venta_id" label="ID de venta" inputMode="numeric"
         value={idTexto} autoComplete="off" errors={erroresId}
         onChange={(evento) => { setIdTexto(evento.target.value); setErroresId([]) }} />
-      <div className="filtros-acciones"><Button type="submit">Abrir detalle</Button></div>
+      <div className="filtros-acciones"><Button type="submit" variant="primary" size="sm">Abrir detalle</Button></div>
     </form>}
     {seleccionadoId !== null && <output aria-live="polite">
       {detalle

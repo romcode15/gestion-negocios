@@ -1,14 +1,22 @@
-﻿import { useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
-import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
-import { EmptyState, Loading } from '../../../components/feedback/Feedback'
-import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
+import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import type { StatusTone } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import { listarVencimientos } from '../api'
 import type { LoteSaldo } from '../types'
+
+function estadoInfo(estado: string): { label: string; tone: StatusTone } {
+  if (estado === 'proximo') return { label: 'Próximo a vencer', tone: 'warning' }
+  if (estado === 'vencido') return { label: 'Vencido (no vendible)', tone: 'danger' }
+  if (estado === 'sin_fecha') return { label: 'Sin fecha', tone: 'neutral' }
+  return { label: 'Vigente', tone: 'success' }
+}
 
 export function VencimientosPanel() {
   const [page, setPage] = useState(1)
@@ -24,13 +32,12 @@ export function VencimientosPanel() {
   const { data, error, pending, reintentar } = useConsultaContexto(cargar)
 
   function filtrar(e: FormEvent) { e.preventDefault(); setPage(1); setSearchAplicado(search.trim()) }
-  function etiqueta(estado: string) { return estado === 'proximo' ? 'Próximo a vencer' : estado === 'vencido' ? 'Vencido' : estado === 'sin_fecha' ? 'Sin fecha' : 'Vigente' }
 
   return (
     <section aria-label="Alertas de vencimiento">
       <h2>Alertas de vencimiento</h2>
       <p role="note">Muestra lotes próximos/vencidos según el umbral real del negocio (calculado por el servidor). El stock vencido no es vendible.</p>
-      <form onSubmit={filtrar} aria-label="Filtrar vencimientos">
+      <FilterBar ariaLabel="Filtrar vencimientos" onSubmit={filtrar} submitLabel="Aplicar">
         <TextField label="Buscar por código/SKU/nombre" name="search_venc" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={150} />
         <SelectField label="Estado" name="estado_venc" value={estado} onChange={(e) => { setEstado(e.target.value as typeof estado); setPage(1) }}>
           <option value="">Próximos y vencidos</option>
@@ -43,33 +50,27 @@ export function VencimientosPanel() {
           <option value="true">Con stock</option>
           <option value="false">Incluye en cero</option>
         </SelectField>
-        <Button type="submit">Aplicar</Button>
-      </form>
-      {pending && <Loading>Cargando vencimientos…</Loading>}
-      {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
-      {!pending && !error && data && data.results.length === 0 && <EmptyState title="No hay lotes para este filtro" />}
-      {!pending && !error && data && data.results.length > 0 && (
-        <div className="table-scroll" role="region" aria-label="Vencimientos" tabIndex={0}>
-          <table>
-            <thead><tr><th>Producto</th><th>Lote</th><th>Vencimiento</th><th>Estado</th><th>Saldo</th><th>Vendible</th></tr></thead>
-            <tbody>
-              {data.results.map((l: LoteSaldo) => (
-                <tr key={l.id}>
-                  <td>{l.producto_id}</td>
-                  <td>{l.codigo}</td>
-                  <td>{l.fecha_vencimiento ?? 'Sin fecha'}</td>
-                  <td>{etiqueta(l.estado)}{l.estado === 'vencido' ? ' (no vendible)' : ''}</td>
-                  <td>{l.cantidad}</td>
-                  <td>{l.vendible}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data && (data.previous || data.next) && (
-        <p><Button type="button" disabled={!data.previous || pending} onClick={() => setPage((p) => Math.max(1, p-1))}>Anterior</Button> <span>Página {page}</span> <Button type="button" disabled={!data.next || pending} onClick={() => setPage((p) => p+1)}>Siguiente</Button></p>
-      )}
+      </FilterBar>
+      <PaginatedTable
+        title="Vencimientos"
+        loadingLabel="Cargando vencimientos…"
+        emptyTitle="No hay lotes para este filtro"
+        page={page}
+        pagina={data}
+        pending={pending}
+        error={error}
+        onPage={setPage}
+        onRetry={reintentar}
+        rowKey={(l: LoteSaldo) => l.id}
+        columns={[
+          { key: 'producto', header: 'Producto', render: (l: LoteSaldo) => l.producto_id },
+          { key: 'lote', header: 'Lote', render: (l: LoteSaldo) => l.codigo },
+          { key: 'vencimiento', header: 'Vencimiento', render: (l: LoteSaldo) => l.fecha_vencimiento ?? 'Sin fecha' },
+          { key: 'estado', header: 'Estado', render: (l: LoteSaldo) => { const info = estadoInfo(l.estado); return <StatusBadge label={info.label} tone={info.tone} /> } },
+          { key: 'cantidad', header: 'Saldo', render: (l: LoteSaldo) => l.cantidad },
+          { key: 'vendible', header: 'Vendible', render: (l: LoteSaldo) => l.vendible },
+        ]}
+      />
     </section>
   )
 }

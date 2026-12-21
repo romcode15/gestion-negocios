@@ -1,11 +1,13 @@
-﻿import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { usePermiso } from '../../../../app/providers/SessionContext'
 import { useConsultaContexto } from '../../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../../app/providers/useConsultaContexto'
 import { ApiFeedback } from '../../../../components/feedback/ApiFeedback'
 import { Loading } from '../../../../components/feedback/Feedback'
 import { Button } from '../../../../components/ui/Button'
+import { DataTable } from '../../../../components/ui/DataTable'
 import type { TableColumn } from '../../../../components/ui/DataTable'
+import { StatusBadge } from '../../../../components/ui/StatusBadge'
 import { obtenerVenta } from '../../api'
 import type { DetalleVenta, VentaDetalle } from '../../types'
 import type { DetalleVentaPanelProps } from '../shared/contracts'
@@ -49,16 +51,16 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
   ]
 
   const venta = consulta.data
-  return <section role="region" aria-label={'Detalle de la venta ' + ventaId} tabIndex={0}>
+  return <section className="detalle-venta-panel" role="region" aria-label={'Detalle de la venta ' + ventaId} tabIndex={0}>
     <div className="collection-heading">
       <h2>Detalle de la venta #{ventaId}</h2>
-      <Button onClick={onCerrar}>Cerrar detalle</Button>
+      <Button variant="secondary" size="sm" onClick={onCerrar}>Cerrar detalle</Button>
     </div>
     {consulta.pending && <Loading>Cargando detalle de la venta…</Loading>}
     {!consulta.pending && consulta.error && <ApiFeedback error={consulta.error} onRetry={consulta.reintentar} />}
     {!consulta.pending && !consulta.error && venta && <>
       <dl>
-        <dt>Estado</dt><dd>{venta.estado}</dd>
+        <dt>Estado</dt><dd><StatusBadge label={venta.estado} tone={venta.estado === 'confirmada' ? 'success' : 'danger'} /></dd>
         <dt>Total</dt><dd>{venta.total}</dd>
         <dt>Vendedor</dt><dd>{venta.vendedor.username}</dd>
         <dt>Fecha</dt><dd><time dateTime={venta.creado_en}>{formatearFecha(venta.creado_en)}</time></dd>
@@ -66,15 +68,12 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
         <dt>Observaciones</dt><dd>{venta.observaciones || 'Sin observaciones'}</dd>
       </dl>
       {venta.requiere_asignacion_historica?.length > 0 && <p role="note">Esta venta tiene líneas con lotes históricos pendientes de asignación explícita.</p>}
-      <div className="table-scroll" role="region" aria-label={'Líneas históricas de la venta ' + venta.id} tabIndex={0}>
-        <table>
-          <caption className="sr-only">Líneas históricas de la venta {venta.id}</caption>
-          <thead><tr>{columnas.map((columna) => <th key={columna.key} scope="col">{columna.header}</th>)}</tr></thead>
-          <tbody>{venta.detalles.map((linea) => <tr key={linea.id}>
-            {columnas.map((columna) => <td key={columna.key}>{columna.render(linea)}</td>)}
-          </tr>)}</tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={venta.detalles}
+        columns={columnas}
+        rowKey={(linea) => linea.id}
+        caption={'Líneas históricas de la venta ' + venta.id}
+      />
       {venta.detalles.some((l) => l.origen_stock === 'con_lotes' || l.presentacion_nombre) && <details>
         <summary>Trazabilidad por línea</summary>
         <ul>
@@ -95,9 +94,9 @@ export function DetalleVentaPanel({ ventaId, refreshKey, onCargada, onSolicitarA
           <dt>Fecha</dt><dd><time dateTime={venta.anulacion.creado_en}>{formatearFecha(venta.anulacion.creado_en)}</time></dd>
         </dl>
       </section>}
-      {puedeAnular && venta.estado === 'confirmada' && <Button onClick={() => onSolicitarAnulacion(venta)}>
+      {puedeAnular && venta.estado === 'confirmada' && <div className="inline-note-actions"><Button variant="danger" onClick={() => onSolicitarAnulacion(venta)}>
         Solicitar anulación
-      </Button>}
+      </Button></div>}
       <MovimientosVenta key={venta.id} ventaId={venta.id} refreshKey={refreshKey} />
     </>}
   </section>

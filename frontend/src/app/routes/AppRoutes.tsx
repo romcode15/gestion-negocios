@@ -9,6 +9,7 @@ import { puedeAcceder } from './access'
 import { AppLink } from './AppLink'
 import { navegar, useRuta } from './navigation'
 import { AuthPage } from '../../features/auth/pages'
+import { ModuleIcon } from '../../components/ui/ModuleIcon'
 export function AppRoutes() {
   const path = useRuta()
   const { status, sesion, negocioId, revision, error, store } = useSesion()
@@ -24,15 +25,38 @@ export function AppRoutes() {
   else if (!sesion) page = <AuthPage />
   else {
     let section
-    if (path === '/') section = <section><h1>Inicio</h1><p>Bienvenido, {sesion.usuario.username}.</p>
-      {sesion.negocios.length === 0 ? <EmptyState title="Sin negocios disponibles"><p>Tu sesión no tiene negocios autorizados. Puedes usar las secciones de plataforma si dispones de sus permisos.</p></EmptyState>
-        : <p>Negocio activo: <strong>{sesion.negocios.find((n) => n.id === negocioId)?.nombre}</strong>. Selecciona una sección disponible en la navegación.</p>}
+    if (path === '/') section = <section>
+      <div className="page-heading page-heading-bar" style={{ marginBottom: '24px' }}>
+        <div className="page-heading-copy">
+          <p className="page-eyebrow">INICIO</p>
+          <h1>Bienvenido, {sesion.usuario.username} 👋</h1>
+          <p className="page-description">Selecciona una sección del menú para comenzar a trabajar.</p>
+        </div>
+      </div>
+      {sesion.negocios.length === 0
+        ? <div className="feedback" role="note" style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '18px 20px' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: '1px', color: 'var(--primary)' }}><circle cx="12" cy="12" r="10" /><path d="M12 7v1m0 3v6" /></svg>
+            <div><strong style={{ display: 'block', marginBottom: '4px' }}>Sin negocios disponibles</strong><span style={{ fontSize: '.78rem', color: 'var(--muted)' }}>Tu sesión no tiene negocios autorizados. Puedes usar las secciones de plataforma si dispones de sus permisos.</span></div>
+          </div>
+        : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', marginTop: '8px' }}>
+            {modules.filter(e => e.id !== 'auth' && puedeAcceder(e, sesion, negocioId)).slice(0, 8).map(entry => (
+              <AppLink key={entry.id} href={entry.path} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 18px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: '12px', textDecoration: 'none', color: 'var(--text)', fontSize: '.8rem', fontWeight: 600, transition: 'all 160ms', boxShadow: 'var(--shadow-sm)' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--primary)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 14px color-mix(in srgb, var(--primary) 20%, transparent)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = ''; (e.currentTarget as HTMLElement).style.boxShadow = ''; (e.currentTarget as HTMLElement).style.transform = ''; }}>
+                <span style={{ display: 'grid', placeItems: 'center', width: '36px', height: '36px', borderRadius: '9px', background: 'var(--primary-light)', color: 'var(--primary)', flexShrink: 0 }}>
+                  <ModuleIcon name={entry.id as Parameters<typeof ModuleIcon>[0]['name']} />
+                </span>
+                {entry.label}
+              </AppLink>
+            ))}
+          </div>
+      }
     </section>
     else if (!entry) section = <EmptyState title="Página no disponible"><AppLink href="/">Volver al inicio</AppLink></EmptyState>
     else if (!puedeAcceder(entry, sesion, negocioId)) section = <><h1>Acceso denegado</h1><AccessDenied /></>
     else section = <entry.Page />
     // Remonta formularios y selecciones locales incluso al volver al mismo negocio.
-    page = <AppShell><div key={path + ':' + revision}>{section}</div></AppShell>
+    page = <AppShell><div key={path + ':' + revision} style={{ animation: 'content-enter 280ms cubic-bezier(.22,1,.36,1) both' }}>{section}</div></AppShell>
   }
   return <><a className="skip-link" href="#contenido">Saltar al contenido</a><div ref={content} tabIndex={-1}>{page}</div></>
 }

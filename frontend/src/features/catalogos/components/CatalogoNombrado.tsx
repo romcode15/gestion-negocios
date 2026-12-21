@@ -6,9 +6,12 @@ import type { ContextoConsulta } from '../../../app/providers/useConsultaContext
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import { AccessDenied, EmptyState, ErrorMessage } from '../../../components/feedback/Feedback'
 import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
 import { FormModal } from '../../../components/ui/FormModal'
+import { PageHeading } from '../../../components/ui/PageHeading'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import type { Pagina } from '../../../api/types'
 import type { ConfigCatalogoNombrado, FiltrosNombrados, NombradoBase } from '../tipos'
@@ -20,10 +23,11 @@ export function CatalogoNombradoPage<T extends NombradoBase>({ config }: { confi
   const { negocioId } = useSesion()
   return (
     <section>
-      <h1>{config.titulo}</h1>
       {negocioId === null
-        ? <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus {config.titulo.toLowerCase()}.</EmptyState>
-        // key: al cambiar de negocio se reinician modal, filtros, páginas y mensajes.
+        ? <>
+            <PageHeading title={config.titulo} description={`Administra el catálogo de ${config.titulo.toLowerCase()} del negocio activo.`} eyebrow="CATÁLOGO" />
+            <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus {config.titulo.toLowerCase()}.</EmptyState>
+          </>
         : <CatalogoNegocio key={negocioId} config={config} />}
     </section>
   )
@@ -61,13 +65,16 @@ function CatalogoNegocio<T extends NombradoBase>({ config }: { config: ConfigCat
 
   return (
     <>
-      {puedeCrear && (
-        <p>
-          <Button type="button" onClick={() => { setMensaje(null); setErrorEstado(null); setModal({ modo: 'crear' }) }}>
+      <PageHeading
+        title={config.titulo}
+        description={`Administra el catálogo de ${config.titulo.toLowerCase()} del negocio activo.`}
+        eyebrow="CATÁLOGO"
+        actions={puedeCrear ? (
+          <Button type="button" variant="primary" onClick={() => { setMensaje(null); setErrorEstado(null); setModal({ modo: 'crear' }) }}>
             Crear {config.singular}
           </Button>
-        </p>
-      )}
+        ) : undefined}
+      />
       {mensaje && <p role="status">{mensaje}</p>}
       {errorEstado && <ErrorMessage>{errorEstado}</ErrorMessage>}
 
@@ -136,7 +143,7 @@ function ListaNombrados<T extends NombradoBase>({ config, refresco, puedeEditar,
 
   return (
     <>
-      <form onSubmit={aplicar} role="search" aria-label={`Filtrar ${config.titulo.toLowerCase()}`}>
+      <FilterBar ariaLabel={`Filtrar ${config.titulo.toLowerCase()}`} onSubmit={aplicar}>
         <TextField label="Buscar por nombre" name="search" value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)} maxLength={150} autoComplete="off" />
         <SelectField label="Estado" name="activo" value={estado}
@@ -145,8 +152,7 @@ function ListaNombrados<T extends NombradoBase>({ config, refresco, puedeEditar,
           <option value="true">Activas</option>
           <option value="false">Inactivas</option>
         </SelectField>
-        <Button type="submit">Filtrar</Button>
-      </form>
+      </FilterBar>
 
       <PaginatedTable
         title={`${config.titulo} del negocio activo`}
@@ -161,19 +167,42 @@ function ListaNombrados<T extends NombradoBase>({ config, refresco, puedeEditar,
         rowKey={(item) => item.id}
         columns={[
           { key: 'nombre', header: 'Nombre', render: (item: T) => item.nombre },
-          { key: 'estado', header: 'Estado', render: (item: T) => (item.activo ? 'Activa' : 'Inactiva') },
+          { key: 'estado', header: 'Estado', render: (item: T) => <StatusBadge active={item.activo} label={item.activo ? 'Activa' : 'Inactiva'} /> },
           ...(puedeEditar
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (item: T) => (
-                  <>
-                    <Button type="button" onClick={() => onEditar(item)} aria-label={`Editar ${item.nombre}`}>Editar</Button>{' '}
-                    <Button type="button" onClick={() => onCambiarEstado(item)} disabled={ocupado !== null}
-                      pending={ocupado === item.id} aria-label={`${item.activo ? 'Desactivar' : 'Activar'} ${item.nombre}`}>
-                      {item.activo ? 'Desactivar' : 'Activar'}
-                    </Button>
-                  </>
+                  <div className="table-actions">
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      onClick={() => onEditar(item)}
+                      disabled={ocupado !== null}
+                      aria-label={`Editar ${item.nombre}`}
+                      title="Editar"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn-icon ${item.activo ? 'btn-icon-danger' : 'btn-icon-success'}`}
+                      onClick={() => onCambiarEstado(item)}
+                      disabled={ocupado !== null}
+                      aria-label={`${item.activo ? 'Desactivar' : 'Activar'} ${item.nombre}`}
+                      title={item.activo ? 'Desactivar' : 'Activar'}
+                    >
+                      {ocupado === item.id
+                        ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ animation: 'feedback-spin .8s linear infinite' }}><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
+                        : item.activo
+                          ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m9 9 6 6m0-6-6 6" /></svg>
+                          : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m7 12 3 3 7-7" /></svg>
+                      }
+                    </button>
+                  </div>
                 ),
               }]
             : []),

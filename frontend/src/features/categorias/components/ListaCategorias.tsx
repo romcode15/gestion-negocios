@@ -5,8 +5,10 @@ import type { Pagina } from '../../../api/types'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import { listarCategorias } from '../api'
 import type { Categoria, FiltrosCategorias } from '../types'
@@ -34,7 +36,6 @@ export function ListaCategorias({ onEditar, onAtributos = null, refresco = 0 }: 
       try {
         return await listarCategorias(negocioId, { page, signal, ...f })
       } catch (error) {
-        // Una edición puede sacar del filtro la última fila de esta página.
         if (!signal.aborted && error instanceof ApiException && error.status === 404 && page > 1) setPage(1)
         throw error
       }
@@ -51,7 +52,7 @@ export function ListaCategorias({ onEditar, onAtributos = null, refresco = 0 }: 
 
   return (
     <>
-      <form onSubmit={aplicar} role="search" aria-label="Filtrar categorías">
+      <FilterBar ariaLabel="Filtrar categorías" onSubmit={aplicar}>
         <TextField label="Buscar por nombre" name="search" value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)} maxLength={150} autoComplete="off" />
         <SelectField label="Estado" name="activo" value={estado}
@@ -60,8 +61,7 @@ export function ListaCategorias({ onEditar, onAtributos = null, refresco = 0 }: 
           <option value="true">Activas</option>
           <option value="false">Inactivas</option>
         </SelectField>
-        <Button type="submit">Filtrar</Button>
-      </form>
+      </FilterBar>
 
       <PaginatedTable
         title="Categorías del negocio activo"
@@ -77,17 +77,16 @@ export function ListaCategorias({ onEditar, onAtributos = null, refresco = 0 }: 
         columns={[
           { key: 'nombre', header: 'Nombre', render: (c) => c.nombre },
           { key: 'descripcion', header: 'Descripción', render: (c) => c.descripcion || '—' },
-          { key: 'estado', header: 'Estado', render: (c) => (c.activo ? 'Activa' : 'Inactiva') },
+          { key: 'estado', header: 'Estado', render: (c) => <StatusBadge active={c.activo} label={c.activo ? 'Activa' : 'Inactiva'} /> },
           ...(onEditar || onAtributos
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (c: Categoria) => (
-                  <>
-                    {onEditar && <Button type="button" onClick={() => onEditar(c)} aria-label={`Editar ${c.nombre}`}>Editar</Button>}
-                    {onEditar && onAtributos && ' '}
-                    {onAtributos && <Button type="button" onClick={() => onAtributos(c)} aria-label={`Atributos de ${c.nombre}`}>Atributos</Button>}
-                  </>
+                  <div className="table-actions">
+                    {onEditar && <Button type="button" variant="secondary" size="sm" onClick={() => onEditar(c)} aria-label={`Editar ${c.nombre}`}>Editar</Button>}
+                    {onAtributos && <Button type="button" variant="secondary" size="sm" onClick={() => onAtributos(c)} aria-label={`Atributos de ${c.nombre}`}>Atributos</Button>}
+                  </div>
                 ),
               }]
             : []),
