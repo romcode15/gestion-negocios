@@ -80,6 +80,7 @@ class DocumentacionTests(SimpleTestCase):
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/anulacion/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/movimientos/",
             "/api/v1/negocios/{negocio_id}/ventas/{venta_id}/lotes-devolucion/opciones/",
+            "/api/v1/negocios/{negocio_id}/clientes/", "/api/v1/negocios/{negocio_id}/clientes/{id}/",
         })
         components = schema["components"]["schemas"]
         request = components["CrearUsuarioRequest"]["properties"]
