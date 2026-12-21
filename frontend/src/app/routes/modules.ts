@@ -13,6 +13,7 @@ import { ConfiguracionPage } from '../../features/configuracion/pages'
 import { MarcasPage } from '../../features/marcas/pages'
 import { FabricantesPage } from '../../features/fabricantes/pages'
 import { SucursalesPage } from '../../features/sucursales/pages'
+import { ClientesPage } from '../../features/clientes/pages'
 export const modules: EntradaModulo[] = [
   { id: 'suscripciones', label: 'Membresías y planes', path: '/negocio/suscripcion', Page: SuscripcionesPage, ambito: 'negocio', permiso: 'consultar_suscripcion' },
   { id: 'sucursales', label: 'Sucursales', path: '/negocio/sucursales', Page: SucursalesPage, ambito: 'negocio', permiso: 'listar_sucursales' },
@@ -21,6 +22,8 @@ export const modules: EntradaModulo[] = [
   { id: 'nueva-venta', label: 'Nueva venta', path: '/negocio/nueva-venta', Page: NuevaVentaPage, ambito: 'negocio', permiso: 'registrar_venta' },
   { id: 'ventas', label: 'Ventas', path: '/negocio/ventas', Page: VentasPage, ambito: 'negocio', permiso: 'listar_ventas',
     permisosAlternativos: ['registrar_venta', 'listar_ventas', 'anular_venta'] },
+  { id: 'clientes', label: 'Clientes', path: '/negocio/clientes', Page: ClientesPage, ambito: 'negocio', permiso: 'listar_clientes',
+    permisosAlternativos: ['listar_clientes', 'crear_cliente', 'editar_cliente'] },
   { id: 'categorias', label: 'Categorías', path: '/negocio/categorias', Page: CategoriasPage, ambito: 'negocio', permiso: 'listar_categorias',
     permisosAlternativos: ['listar_categorias', 'crear_categoria', 'editar_categoria'] },
   { id: 'productos', label: 'Productos', path: '/negocio/productos', Page: ProductosPage, ambito: 'negocio', permiso: 'listar_productos',

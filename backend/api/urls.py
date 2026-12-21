@@ -10,4 +10,5 @@ urlpatterns = [
     path("negocios/<int:negocio_id>/", include("api.catalogo.urls")),
     path("negocios/<int:negocio_id>/", include("api.inventario.urls")),
     path("negocios/<int:negocio_id>/", include("api.ventas.urls")),
+    path("negocios/<int:negocio_id>/", include("api.clientes.urls")),
 ]

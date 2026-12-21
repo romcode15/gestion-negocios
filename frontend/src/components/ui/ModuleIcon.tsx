@@ -1,7 +1,8 @@
-type IconName = 'suscripciones' | 'home' | 'negocios' | 'roles' | 'membresias' | 'logout' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion' | 'marcas' | 'fabricantes' | 'sucursales'
+type IconName = 'suscripciones' | 'home' | 'negocios' | 'roles' | 'membresias' | 'logout' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion' | 'marcas' | 'fabricantes' | 'sucursales' | 'clientes'
 const paths: Record<IconName, string> = {
   suscripciones: 'M3 5h18v14H3Zm0 4h18M7 15h4m5 0h1',
   sucursales: 'M3 3h6v6H3Zm12 0h6v6h-6ZM9 15h6v6H9ZM6 9v3h12V9m-6 3v3',
+  clientes: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   marcas: 'M3 3h8l10 10-8 8L3 11Zm4 4h.01',
   fabricantes: 'M3 21V9l6 3V6l6 4V3h6v18ZM7 17h2m4 0h2m3 0h1',
   configuracion: 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4m8 2v4',
