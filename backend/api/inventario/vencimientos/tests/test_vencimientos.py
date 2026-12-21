@@ -126,7 +126,7 @@ class VencimientosApiTests(BaseVencimientos):
         cliente = self.cliente("consultar_existencias")
         self.assertNotIn("AJENO", self.codigos(cliente, con_stock="false", estado="vencido"))
         for parametros in ({"producto_id": self.ajeno.pk}, {"producto_id": "0"}, {"estado": "otro"}, {"con_stock": "1"},
-                           {"page_size": 5}, {"x": 1}):
+                           {"page_size": 41}, {"x": 1}):
             self.assertEqual(cliente.get(self.url(), parametros).status_code, 400, parametros)
         self.assertEqual(cliente.get(self.url(), {"page": 99}).status_code, 404)
         self.assertEqual(cliente.post(self.url(), {}).status_code, 405)

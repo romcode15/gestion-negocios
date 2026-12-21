@@ -1,7 +1,7 @@
 from django.db.models import F, Q
 
 from accesos.models import Membresia
-from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_GESTION_SUCURSALES
+from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_GESTION_NEGOCIO
 from api.common.access import permisos_globales
 from negocios.models import Negocio
 
@@ -20,7 +20,7 @@ def datos_sesion(usuario):
         if limite is not None:
             codigos &= limite
         if negocio.matriz_id or not (rol.predefinido and rol.nombre == ADMINISTRADOR_NEGOCIO):
-            codigos -= PERMISOS_GESTION_SUCURSALES
+            codigos -= PERMISOS_GESTION_NEGOCIO
         negocios[negocio.pk] = {
             "id": negocio.pk, "nombre": negocio.nombre, "rol_id": rol.pk, "permisos": sorted(codigos),
             "matriz_id": negocio.matriz_id, "matriz_nombre": negocio.matriz.nombre if negocio.matriz_id else None,

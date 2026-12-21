@@ -304,7 +304,7 @@ class DocumentacionConsultasTests(TestCase):
         coleccion = paths["/api/v1/negocios/{negocio_id}/ventas/"]
         self.assertEqual(set(coleccion), {"get", "post"})
         self.assertEqual({p["name"] for p in coleccion["get"]["parameters"]},
-                         {"negocio_id", "page", "search", "estado", "desde", "hasta"})
+                         {"negocio_id", "page", "page_size", "search", "estado", "desde", "hasta"})
         self.assertEqual(set(coleccion["get"]["responses"]), {"200", "400", "403", "404"})
         lista = coleccion["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].split("/")[-1]
         pagina = schema["components"]["schemas"][lista]

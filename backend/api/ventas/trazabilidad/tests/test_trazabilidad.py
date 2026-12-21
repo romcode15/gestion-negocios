@@ -153,6 +153,6 @@ class DocumentacionTrazabilidadVentaTests(BaseTrazabilidadVenta):
         path = schema.data["paths"]["/api/v1/negocios/{negocio_id}/ventas/{venta_id}/movimientos/"]
         self.assertEqual(set(path), {"get"})
         operation = path["get"]
-        self.assertEqual({parameter["name"] for parameter in operation["parameters"]}, {"negocio_id", "venta_id", "page"})
+        self.assertEqual({parameter["name"] for parameter in operation["parameters"]}, {"negocio_id", "venta_id", "page", "page_size"})
         self.assertEqual(operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
                          "#/components/schemas/PaginatedMovimientoVentaList")

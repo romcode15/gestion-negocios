@@ -92,7 +92,11 @@ export function LotesProductoPanel({ existencia, refreshKey, onTransicionar }: P
           <p role="note">Disponibilidad vendible determinada por el servidor (FEFO). Los lotes vencidos o sin fecha cuando el producto exige vencimiento no son vendibles.</p>
           {transicion === 'cargando' && <Loading>Cargando transición…</Loading>}
           {transicion && transicion !== 'cargando' && transicion !== 'error' && (
-            <p role="note">Transición registrada: {transicion.cantidad} {existencia.producto.unidad} distribuidos (versión {transicion.version_anterior} → {transicion.version_posterior}).</p>
+            <p role="note">
+              Transición registrada: {transicion.cantidad} {existencia.producto.unidad} distribuidos (versión {transicion.version_anterior}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline', margin: '0 3px', verticalAlign: 'middle' }}><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              {transicion.version_posterior}).
+            </p>
           )}
           <FilterBar ariaLabel="Filtrar lotes" onSubmit={filtrar} submitLabel="Aplicar">
             <TextField label="Buscar lote por código" name="search_lote" value={search} onChange={(ev) => setSearch(ev.target.value)} maxLength={150} />

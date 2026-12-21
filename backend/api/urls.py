@@ -1,6 +1,7 @@
 from django.urls import include, path
 
 urlpatterns = [
+    path("negocios/<int:negocio_id>/", include("api.suscripciones.urls")),
     path("auth/", include("api.auth.urls")),
     path("plataforma/", include("api.plataforma.urls")),
     path("negocios/<int:negocio_id>/", include("api.sucursales.urls")),

@@ -176,7 +176,7 @@ try {
     for (const [action, method, path, payload] of cases) {
       responses.push({ response: json({}) })
       await action()
-      assert.equal(calls.at(-1).url, '/api/v1' + path)
+      assert.equal(calls.at(-1).url, '/api/v1' + path + (method === 'GET' && /[?&]page=/.test(path) ? '&page_size=40' : ''))
       assert.equal(calls.at(-1).method, method)
       assert.deepEqual(calls.at(-1).body === undefined ? undefined : JSON.parse(calls.at(-1).body), payload)
     }

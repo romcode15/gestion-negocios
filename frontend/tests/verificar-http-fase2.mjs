@@ -43,7 +43,7 @@ try {
     await action()
     const call = calls.at(-1), url = new URL(call.url, 'http://localhost')
     assert.equal(url.pathname, '/api/v1/negocios/1' + path)
-    assert.deepEqual(Object.fromEntries(url.searchParams), query)
+    assert.deepEqual(Object.fromEntries(url.searchParams), query.page ? { ...query, page_size: '40' } : query)
     assert.equal(call.method, method)
     assert.equal(call.credentials, 'include')
     assert.equal(call.signal, controller.signal)

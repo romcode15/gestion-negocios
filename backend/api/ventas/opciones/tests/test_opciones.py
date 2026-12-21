@@ -257,7 +257,7 @@ class DocumentacionOpcionesVentaTests(TestCase):
         self.assertEqual(set(paths[base + "opciones/"]), {"get"})
         self.assertEqual(set(paths[base + "{producto_id}/"]), {"get"})
         self.assertEqual({p["name"] for p in paths[base + "opciones/"]["get"]["parameters"]},
-                         {"negocio_id", "page", "search"})
+                         {"negocio_id", "page", "page_size", "search"})
         self.assertEqual(set(paths[base + "opciones/"]["get"]["responses"]), {"200", "400", "403", "404"})
         componente = schema["components"]["schemas"]["VentaProductoOpcion"]["properties"]
         self.assertEqual(set(componente), CAMPOS)

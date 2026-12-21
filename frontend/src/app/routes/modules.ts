@@ -1,3 +1,4 @@
+import { SuscripcionesPage } from '../../features/suscripciones/pages'
 import type { EntradaModulo } from './types'
 import { AuthPage } from '../../features/auth/pages'
 import { NegociosPage } from '../../features/negocios/pages'
@@ -13,6 +14,7 @@ import { MarcasPage } from '../../features/marcas/pages'
 import { FabricantesPage } from '../../features/fabricantes/pages'
 import { SucursalesPage } from '../../features/sucursales/pages'
 export const modules: EntradaModulo[] = [
+  { id: 'suscripciones', label: 'Membresías y planes', path: '/negocio/suscripcion', Page: SuscripcionesPage, ambito: 'negocio', permiso: 'consultar_suscripcion' },
   { id: 'sucursales', label: 'Sucursales', path: '/negocio/sucursales', Page: SucursalesPage, ambito: 'negocio', permiso: 'listar_sucursales' },
   { id: 'marcas', label: 'Marcas', path: '/negocio/marcas', Page: MarcasPage, ambito: 'negocio', permiso: 'listar_marcas', permisosAlternativos: ['listar_marcas', 'crear_marca', 'editar_marca'] },
   { id: 'fabricantes', label: 'Fabricantes', path: '/negocio/fabricantes', Page: FabricantesPage, ambito: 'negocio', permiso: 'listar_fabricantes', permisosAlternativos: ['listar_fabricantes', 'crear_fabricante', 'editar_fabricante'] },
@@ -35,6 +37,6 @@ export const modules: EntradaModulo[] = [
     permisosAlternativos: ['listar_negocios', 'crear_negocio', 'listar_usuarios', 'crear_usuario'] },
   { id: 'roles', label: 'Roles', path: '/negocio/roles', Page: RolesPage, ambito: 'negocio', permiso: 'listar_roles',
     permisosAlternativos: ['listar_roles', 'crear_rol'] },
-  { id: 'membresias', label: 'Membresías', path: '/negocio/membresias', Page: MembresiasPage, ambito: 'negocio', permiso: 'listar_membresias',
+  { id: 'membresias', label: 'Equipo y accesos', path: '/negocio/membresias', Page: MembresiasPage, ambito: 'negocio', permiso: 'listar_membresias',
     permisosAlternativos: ['listar_membresias', 'crear_membresia', 'asignar_rol'] },
 ]

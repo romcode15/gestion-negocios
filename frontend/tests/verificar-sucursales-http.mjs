@@ -24,9 +24,11 @@ originals.set('requestAnimationFrame', Object.getOwnPropertyDescriptor(globalThi
 Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: (fn) => setTimeout(fn, 0) })
 const nativeFetch = globalThis.fetch
 const requests = []
+const llamadas = []
 let perder = false, retener = null
 globalThis.fetch = async (path, options = {}) => {
   if (typeof path !== 'string' || !path.startsWith('/api/')) return nativeFetch(path, options)
+  llamadas.push({ method: options.method ?? 'GET', path })
   const headers = new Headers(options.headers)
   headers.set('Cookie', dom.cookieJar.getCookieStringSync(origin)); headers.set('Origin', origin)
   const response = await nativeFetch(origin + path, { ...options, headers })
@@ -99,6 +101,18 @@ try {
   await inAct(() => root.render(React.createElement(App)))
   await login('suc_http_general')
   assert.ok(nav().includes('Sucursales')); assert.equal(nav().includes('Plataforma'), false)
+  await click('Membresías y planes')
+  await until(() => q('.plan-card'), 'catálogo de planes real')
+  assert.ok(document.body.textContent.includes('$40'))
+  await click('Solicitar Pro')
+  const solicitudesAntes = llamadas.filter((r) => r.method === 'POST' && r.path.includes('/suscripcion/')).length
+  await submit(dialog(), true)
+  await until(() => !dialog() && document.body.textContent.includes('Solicitud pendiente:'), 'solicitud de plan persistida')
+  assert.equal(llamadas.filter((r) => r.method === 'POST' && r.path.includes('/suscripcion/')).length, solicitudesAntes + 1)
+  const planesApi = await load('features/suscripciones/api.ts')
+  const planGuardado = await inAct(() => planesApi.obtenerPlanes(matriz))
+  assert.equal(planGuardado.solicitud.plan.nombre, 'Pro')
+  assert.equal(planGuardado.solicitud.estado, 'pendiente')
   await click('Sucursales')
   await until(() => rows().length === 1, 'sede principal conservada')
   await click('Crear sucursal')
@@ -136,9 +150,9 @@ try {
   await submit(dialog(), true)
   await until(() => !dialog() && options().some((o) => o.text.includes('Tienda Hugo 3')), 'cuenta nueva y sucursal')
   const local2 = Number(options().find((o) => o.text.includes('Tienda Hugo 3')).value)
-  await until(() => rows().length === 2, 'primera página')
-  await click('Siguiente')
-  await until(() => rows().length === 1 && rows()[0].textContent.includes('Tienda Hugo 3'), 'paginación real')
+  await until(() => rows().length === 3 && rows().some((r) => r.textContent.includes('Tienda Hugo 3')), 'locales disponibles en el bloque de 40')
+  assert.ok(llamadas.some((r) => r.path.includes('/sucursales/') && r.path.includes('page_size=40')))
+  assert.ok(rows().length <= 10)
 
   // Una creación confirmada cuya entrega llega después de cambiar de negocio
   // no cambia el contexto ni muestra un éxito en el negocio nuevo.
@@ -169,7 +183,7 @@ try {
   await logout(); await login('suc_http_nuevo')
   assert.deepEqual(options().map((o) => Number(o.value)), [local2])
   assert.equal(nav().includes('Sucursales'), false)
-  assert.ok(nav().includes('Productos') && nav().includes('Configuración') && nav().includes('Membresías'))
+  assert.ok(nav().includes('Productos') && nav().includes('Configuración') && nav().includes('Equipo y accesos'))
   console.log('OK sucursales HTTP real: modal, permisos, cuenta existente/nueva, doble envío, replay tras respuesta perdida, paginación, acceso al local, selector sin relogin y descarte de respuesta tardía.')
 } finally {
   liberar?.()

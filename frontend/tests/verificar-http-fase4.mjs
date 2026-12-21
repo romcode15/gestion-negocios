@@ -27,7 +27,7 @@ try {
     const start = calls.length, result = await action()
     const call = calls.at(-1)
     assert.equal(calls.length, start + 1)
-    assert.equal(call.url, '/api/v1/negocios/7/' + path)
+    assert.equal(call.url, '/api/v1/negocios/7/' + path + (method === 'GET' && /[?&]page=/.test(path) ? '&page_size=40' : ''))
     assert.equal(call.method, method); assert.equal(call.credentials, 'include'); assert.equal(call.signal, signal)
     if (body !== undefined) assert.deepEqual(JSON.parse(call.body), body)
     assert.deepEqual(result, response)

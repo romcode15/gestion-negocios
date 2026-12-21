@@ -32,7 +32,10 @@ export const httpTransport: Transport = {
       const multipart = typeof FormData !== 'undefined' && body instanceof FormData
       if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
       if (method !== 'GET') headers['X-CSRFToken'] = csrfCookie()
-      const response = await fetch('/api/v1' + path, {
+      const [pathname, search = ''] = path.split('?')
+      const query = new URLSearchParams(search)
+      if (method === 'GET' && query.has('page')) query.set('page_size', '40')
+      const response = await fetch('/api/v1' + pathname + (query.size ? '?' + query.toString() : ''), {
         method, credentials: 'include', redirect: 'error', headers, signal,
         ...(body !== undefined ? { body: multipart ? body as FormData : JSON.stringify(body) } : {}),
       })

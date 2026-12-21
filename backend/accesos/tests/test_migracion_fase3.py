@@ -18,14 +18,14 @@ FASE3 = ("accesos", "0003_permisos_fase3")
 class MigracionPermisosFase3Tests(TestCase):
     def test_instalacion_y_negocios_nuevos_reciben_catalogo_idempotente_sin_ampliar_plataforma(self):
         self.assertEqual(NUEVOS, {"registrar_venta", "listar_ventas", "anular_venta"})
-        self.assertEqual(len(PERMISOS_NEGOCIO), 30)
+        self.assertIn('consultar_suscripcion', PERMISOS_NEGOCIO)
         contexto = crear_contexto_negocio()
         for _ in range(2):
             preparar_administrador_negocio(contexto.negocio)
             global_rol = preparar_catalogo()
         self.assertEqual(set(contexto.rol.permisos_asignados.values_list("permiso__codigo", flat=True)), set(PERMISOS_NEGOCIO))
         self.assertEqual(set(global_rol.permisos_asignados.values_list("permiso__codigo", flat=True)), set(PERMISOS_PLATAFORMA))
-        self.assertEqual(Permiso.objects.filter(ambito="negocio").count(), 30)
+        self.assertEqual(Permiso.objects.filter(ambito="negocio").count(), len(PERMISOS_NEGOCIO))
         self.assertEqual(set(Permiso.objects.filter(codigo__in=NUEVOS).values_list("ambito", flat=True)), {"negocio"})
 
     def test_upgrade_conserva_ids_previos_y_solo_amplia_administradores_predefinidos(self):

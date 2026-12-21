@@ -484,7 +484,7 @@ class DocumentacionProductosTests(TestCase):
         self.assertEqual(set(paths[base + "{producto_id}/"]), {"get", "patch"})
         self.assertEqual(set(paths[base + "opciones/"]), {"get"})
         self.assertEqual({p["name"] for p in paths[base]["get"]["parameters"]},
-                         {"negocio_id", "page", "search", "categoria_id", "activo", "marca_id", "fabricante_id",
+                         {"negocio_id", "page", "page_size", "search", "categoria_id", "activo", "marca_id", "fabricante_id",
                           "control_lotes", "control_vencimiento", "codigo_barras"})
         componentes = schema["components"]["schemas"]
         self.assertEqual(set(componentes["Producto"]["properties"]), CAMPOS)
