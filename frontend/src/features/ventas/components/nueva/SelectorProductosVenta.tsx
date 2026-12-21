@@ -1,4 +1,4 @@
-﻿import { useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Pagina } from '../../../../api/types'
 import { useConsultaContexto } from '../../../../app/providers/useConsultaContexto'
@@ -6,7 +6,6 @@ import type { ContextoConsulta } from '../../../../app/providers/useConsultaCont
 import { ApiFeedback } from '../../../../components/feedback/ApiFeedback'
 import { EmptyState, Loading } from '../../../../components/feedback/Feedback'
 import { Button } from '../../../../components/ui/Button'
-import { TextField } from '../../../../components/ui/TextField'
 import { listarProductosVentaOpciones } from '../../api'
 import type { VentaProductoOpcion } from '../../types'
 import type { SelectorProductosVentaProps } from '../shared/contracts'
@@ -34,31 +33,89 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
   }
 
   return (
-    <section aria-label="Productos para vender">
-      <h2>Productos para vender</h2>
-      <form onSubmit={buscar} role="search" aria-label="Buscar productos">
-        <TextField label="Buscar por nombre, SKU o código" name="search" value={texto}
-          onChange={(e) => setTexto(e.target.value)} maxLength={150} autoComplete="off" />
-        <Button type="submit">Buscar</Button>
-      </form>
+    <div className="nv-search-card">
+      <div className="nv-search-header">
+        <span className="nv-search-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+          </svg>
+        </span>
+        <h2>Catálogo de productos</h2>
+        {data && !pending && (
+          <span style={{ fontSize: '.64rem', color: 'var(--muted)', fontWeight: 600 }}>
+            {data.count} disponibles
+          </span>
+        )}
+      </div>
 
-      {pending && <Loading>Cargando productos…</Loading>}
-      {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
-      {!pending && !error && data && (data.results.length === 0
-        ? <EmptyState title="No hay productos para vender con esta búsqueda" />
-        : <ul>
-            {data.results.map((p) => (
-              <ProductoVentaOpcion key={p.id + ':' + search} producto={p} codigoBuscado={search} enCarrito={enCarrito.has(p.id)} busy={busy} onAgregar={onAgregar} />
-            ))}
-          </ul>)}
+      <div className="nv-search-body">
+        {/* Buscador */}
+        <form
+          onSubmit={buscar}
+          role="search"
+          aria-label="Buscar productos"
+          style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}
+        >
+          <div style={{ flex: 1, position: 'relative' }}>
+            <svg
+              width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', pointerEvents: 'none' }}
+            >
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+            </svg>
+            <input
+              type="search" name="search" value={texto} maxLength={150} autoComplete="off"
+              placeholder="Buscar por nombre, SKU o código…"
+              onChange={(e) => setTexto(e.target.value)}
+              style={{ width: '100%', padding: '9px 10px 9px 34px', fontSize: '.8rem', border: '1.5px solid var(--border)', borderRadius: '8px', background: 'var(--surface-raised)', color: 'var(--text)' }}
+            />
+          </div>
+          <Button type="submit" variant="primary" size="sm" pending={pending} pendingLabel="Buscando…">
+            Buscar
+          </Button>
+          {search && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setTexto(''); setSearch(''); setPage(1) }}>
+              ✕
+            </Button>
+          )}
+        </form>
 
-      {data && (data.previous !== null || data.next !== null) && (
-        <p>
-          <Button type="button" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>Anterior</Button>{' '}
-          <span>Página {page}</span>{' '}
-          <Button type="button" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
-        </p>
-      )}
-    </section>
+        {/* Resultados */}
+        {pending && <Loading>Buscando productos…</Loading>}
+        {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
+        {!pending && !error && data && (
+          data.results.length === 0
+            ? <EmptyState title="Sin resultados">
+                Ningún producto coincide con «{search}».
+              </EmptyState>
+            : <ul className="nv-products-grid">
+                {data.results.map((p) => (
+                  <ProductoVentaOpcion
+                    key={p.id + ':' + search}
+                    producto={p}
+                    codigoBuscado={search}
+                    enCarrito={enCarrito.has(p.id)}
+                    busy={busy}
+                    onAgregar={onAgregar}
+                  />
+                ))}
+              </ul>
+        )}
+
+        {/* Paginación */}
+        {data && (data.previous !== null || data.next !== null) && (
+          <div className="nv-pagination" style={{ marginTop: '12px' }}>
+            <Button type="button" variant="secondary" size="sm" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>
+              ← Anterior
+            </Button>
+            <span>Página {page}</span>
+            <Button type="button" variant="secondary" size="sm" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>
+              Siguiente →
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

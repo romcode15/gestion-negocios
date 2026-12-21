@@ -57,11 +57,11 @@ export function SelectorCategoria({ value, nombreActual, onChange, errors }: Pro
         {visibles.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
       </SelectField>
       {data && (data.previous !== null || data.next !== null) && (
-        <p>
-          <Button type="button" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>Categorías anteriores</Button>{' '}
-          <span>Página {page}</span>{' '}
-          <Button type="button" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>Categorías siguientes</Button>
-        </p>
+        <div className="inline-pagination">
+          <Button type="button" variant="secondary" size="sm" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>Categorías anteriores</Button>
+          <span>Página {page}</span>
+          <Button type="button" variant="secondary" size="sm" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>Categorías siguientes</Button>
+        </div>
       )}
     </>
   )

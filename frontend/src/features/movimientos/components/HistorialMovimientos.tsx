@@ -3,11 +3,12 @@ import type { FormEvent } from 'react'
 import { useSesion } from '../../../app/providers/SessionContext'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
-import { Button } from '../../../components/ui/Button'
-import type { TableColumn } from '../../../components/ui/DataTable'
+import { FilterBar } from '../../../components/ui/FilterBar'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
+import type { TableColumn } from '../../../components/ui/DataTable'
 import { listarMovimientos } from '../api'
 import type { Movimiento, TipoMovimiento } from '../types'
 import { EVENTO_HISTORIAL_ACTUALIZADO } from './eventos'
@@ -69,7 +70,7 @@ function validar(filtros: Filtros): { errores: Errores; aplicados: Aplicados } {
 
 const COLUMNAS: TableColumn<Movimiento>[] = [
   { key: 'fecha', header: 'Fecha', render: (m) => <time dateTime={m.creado_en}>{formatearFecha(m.creado_en)}</time> },
-  { key: 'tipo', header: 'Tipo', render: (m) => m.tipo },
+  { key: 'tipo', header: 'Tipo', render: (m) => <StatusBadge label={m.tipo} tone={m.tipo === 'entrada' ? 'success' : m.tipo === 'salida' ? 'warning' : 'info'} /> },
   { key: 'producto', header: 'Producto', render: (m) => m.producto.nombre },
   { key: 'sku', header: 'SKU', render: (m) => m.producto.sku },
   { key: 'unidad', header: 'Unidad', render: (m) => m.producto.unidad },
@@ -151,40 +152,33 @@ export function HistorialMovimientos() {
   }
 
   return <>
-    <form onSubmit={aplicar} aria-label="Filtros del historial">
-      <h2>Filtros del historial</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0 14px' }}>
-        <TextField id="historial-producto" name="producto_id" label="ID de producto" inputMode="numeric"
-          value={filtros.producto_id} list="historial-productos-conocidos"
-          hint="Escribe un ID conocido o elige uno de los resúmenes ya visibles; también puedes buscar por nombre o SKU."
-          errors={errores.producto_id ? [errores.producto_id] : undefined}
-          onChange={(event) => cambiar('producto_id', event.target.value)} />
-        <datalist id="historial-productos-conocidos">
-          {conocidos.map((producto) => <option key={producto.id} value={producto.id}>{producto.sku} — {producto.nombre}</option>)}
-        </datalist>
-        <SelectField id="historial-tipo" name="tipo" label="Tipo" value={filtros.tipo}
-          errors={errores.tipo ? [errores.tipo] : undefined}
-          onChange={(event) => cambiar('tipo', event.target.value)}>
-          <option value="">Todos los tipos</option>
-          {TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-        </SelectField>
-        <TextField id="historial-search" name="search" label="Buscar por nombre o SKU"
-          value={filtros.search} maxLength={150}
-          errors={errores.search ? [errores.search] : undefined}
-          onChange={(event) => cambiar('search', event.target.value)} />
-        <TextField id="historial-desde" name="desde" label="Desde" type="date" value={filtros.desde}
-          errors={errores.desde ? [errores.desde] : undefined}
-          onChange={(event) => cambiar('desde', event.target.value)} />
-        <TextField id="historial-hasta" name="hasta" label="Hasta" type="date" value={filtros.hasta}
-          hint="El límite superior es exclusivo: se incluye el día completo indicado."
-          errors={errores.hasta ? [errores.hasta] : undefined}
-          onChange={(event) => cambiar('hasta', event.target.value)} />
-      </div>
-      <div className="filtros-acciones">
-        <Button type="submit">Aplicar filtros</Button>
-        <Button type="button" onClick={limpiar}>Limpiar filtros</Button>
-      </div>
-    </form>
+    <FilterBar ariaLabel="Filtros del historial" title="Filtros del historial" onSubmit={aplicar} submitLabel="Aplicar filtros" onReset={limpiar}>
+      <TextField id="historial-producto" name="producto_id" label="ID de producto" inputMode="numeric"
+        value={filtros.producto_id} list="historial-productos-conocidos"
+        hint="Escribe un ID conocido o elige uno de los resúmenes ya visibles; también puedes buscar por nombre o SKU."
+        errors={errores.producto_id ? [errores.producto_id] : undefined}
+        onChange={(event) => cambiar('producto_id', event.target.value)} />
+      <datalist id="historial-productos-conocidos">
+        {conocidos.map((producto) => <option key={producto.id} value={producto.id}>{producto.sku} — {producto.nombre}</option>)}
+      </datalist>
+      <SelectField id="historial-tipo" name="tipo" label="Tipo" value={filtros.tipo}
+        errors={errores.tipo ? [errores.tipo] : undefined}
+        onChange={(event) => cambiar('tipo', event.target.value)}>
+        <option value="">Todos los tipos</option>
+        {TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+      </SelectField>
+      <TextField id="historial-search" name="search" label="Buscar por nombre o SKU"
+        value={filtros.search} maxLength={150}
+        errors={errores.search ? [errores.search] : undefined}
+        onChange={(event) => cambiar('search', event.target.value)} />
+      <TextField id="historial-desde" name="desde" label="Desde" type="date" value={filtros.desde}
+        errors={errores.desde ? [errores.desde] : undefined}
+        onChange={(event) => cambiar('desde', event.target.value)} />
+      <TextField id="historial-hasta" name="hasta" label="Hasta" type="date" value={filtros.hasta}
+        hint="El límite superior es exclusivo: se incluye el día completo indicado."
+        errors={errores.hasta ? [errores.hasta] : undefined}
+        onChange={(event) => cambiar('hasta', event.target.value)} />
+    </FilterBar>
     <PaginatedTable
       title="Historial de movimientos"
       loadingLabel="Cargando historial de movimientos…"

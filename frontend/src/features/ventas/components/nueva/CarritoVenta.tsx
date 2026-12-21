@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ApiException } from '../../../../api/errors'
 import { ApiFeedback } from '../../../../components/feedback/ApiFeedback'
-import { EmptyState } from '../../../../components/feedback/Feedback'
 import { Button } from '../../../../components/ui/Button'
 import { subtotalVenta, totalVenta } from '../../../../lib/decimales'
 import { MAX_LINEAS_VENTA } from '../../draft'
@@ -11,7 +10,9 @@ import { LineaCarritoVenta } from './LineaCarritoVenta'
 
 function calcular(lineas: VentaDraft['lineas']): { subtotales: string[]; total: string } | null {
   try {
-    const subtotales = lineas.map((linea) => subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.presentacion ? undefined : linea.producto.unidad))
+    const subtotales = lineas.map((linea) =>
+      subtotalVenta(linea.cantidad, linea.precio_unitario_esperado, linea.presentacion ? undefined : linea.producto.unidad),
+    )
     return { subtotales, total: totalVenta(subtotales) }
   } catch (error) {
     if (error instanceof ApiException) return null
@@ -21,47 +22,108 @@ function calcular(lineas: VentaDraft['lineas']): { subtotales: string[]; total: 
 
 export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, busy = false, error = null, snapshotEnviado }: CarritoVentaProps) {
   const [confirmandoVaciar, setConfirmandoVaciar] = useState(false)
-  // Durante el envío se muestra el snapshot enviado, que no cambia aunque el borrador se toque.
   const mostrado = busy && snapshotEnviado ? snapshotEnviado : draft
   const lineas = mostrado.lineas
   const calculo = calcular(lineas)
-  const pideConfirmar = confirmandoVaciar && lineas.length > 0
 
   return (
-    <section aria-label="Carrito de venta">
-      <h2>Carrito de venta</h2>
-      {error && <ApiFeedback error={error} />}
-      {lineas.length === 0
-        ? <EmptyState title="El carrito está vacío">Busca un producto y pulsa Añadir.</EmptyState>
-        : <>
-            <p>{lineas.length} de {MAX_LINEAS_VENTA} productos distintos.</p>
-            {lineas.length >= MAX_LINEAS_VENTA && <p role="note">Llegaste al máximo de {MAX_LINEAS_VENTA} productos distintos.</p>}
-            <div role="region" aria-label="Líneas del carrito" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table style={{ minWidth: '40rem' }}>
-                <thead>
-                  <tr>
-                    <th scope="col">Producto</th><th scope="col">Unidad</th><th scope="col">Precio</th>
-                    <th scope="col">Cantidad</th><th scope="col">Subtotal</th><th scope="col">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lineas.map((linea, indice) => (
-                    <LineaCarritoVenta key={linea.producto.id} linea={linea} subtotal={calculo ? calculo.subtotales[indice] : null}
-                      busy={busy} onCambiarCantidad={onCambiarCantidad} onQuitar={onQuitar} />
-                  ))}
-                </tbody>
-              </table>
+    <div className="nv-cart-card">
+      <div className="nv-cart-header">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <path d="M16 10a4 4 0 0 1-8 0" />
+        </svg>
+        <h2>Carrito de venta</h2>
+        {lineas.length > 0 && (
+          <span className="nv-cart-count">{lineas.length}/{MAX_LINEAS_VENTA}</span>
+        )}
+      </div>
+
+      {error && (
+        <div style={{ padding: '10px 16px' }}>
+          <ApiFeedback error={error} />
+        </div>
+      )}
+
+      {lineas.length === 0 ? (
+        <div className="nv-cart-empty">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+          </svg>
+          <p><strong>Carrito vacío</strong></p>
+          <p style={{ marginTop: '4px', fontSize: '.72rem' }}>Busca un producto y pulsa <em>Añadir al carrito</em>.</p>
+        </div>
+      ) : (
+        <>
+          {lineas.length >= MAX_LINEAS_VENTA && (
+            <div style={{ padding: '8px 16px', background: '#fffbeb', borderBottom: '1px solid #fde68a', fontSize: '.72rem', color: '#78350f' }}>
+              ⚠ Límite de {MAX_LINEAS_VENTA} productos distintos alcanzado.
             </div>
-            <p aria-live="polite"><strong>Total: {calculo ? calculo.total : '—'}</strong></p>
-            {!calculo && <p role="alert">No se pudo calcular el total. Revisa las cantidades.</p>}
-            {pideConfirmar
-              ? <p role="group" aria-label="Confirmar vaciado">
-                  ¿Quitar los {lineas.length} productos del carrito?{' '}
-                  <Button type="button" onClick={() => { onVaciar(); setConfirmandoVaciar(false) }}>Sí, vaciar</Button>{' '}
-                  <Button type="button" onClick={() => setConfirmandoVaciar(false)}>Cancelar</Button>
-                </p>
-              : <p><Button type="button" disabled={busy} onClick={() => setConfirmandoVaciar(true)}>Vaciar carrito</Button></p>}
-          </>}
-    </section>
+          )}
+
+          <div style={{ overflowX: 'auto' }}>
+            <table className="nv-cart-table" aria-label="Líneas del carrito">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Unidad</th>
+                  <th>Precio</th>
+                  <th>Cantidad</th>
+                  <th>Subtotal</th>
+                  <th aria-label="Acciones"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {lineas.map((linea, indice) => (
+                  <LineaCarritoVenta
+                    key={linea.producto.id}
+                    linea={linea}
+                    subtotal={calculo ? calculo.subtotales[indice] : null}
+                    busy={busy}
+                    onCambiarCantidad={onCambiarCantidad}
+                    onQuitar={onQuitar}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="nv-cart-footer">
+            <div className="nv-cart-total" aria-live="polite">
+              <span>Total estimado </span>
+              <strong>{calculo ? `$${calculo.total}` : '—'}</strong>
+            </div>
+
+            {confirmandoVaciar ? (
+              <div className="nv-confirm-clear">
+                <span>¿Vaciar {lineas.length} producto{lineas.length !== 1 ? 's' : ''}?</span>
+                <Button type="button" variant="danger" size="sm"
+                  onClick={() => { onVaciar(); setConfirmandoVaciar(false) }}>
+                  Sí, vaciar
+                </Button>
+                <Button type="button" variant="secondary" size="sm"
+                  onClick={() => setConfirmandoVaciar(false)}>
+                  Cancelar
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="nv-clear-btn"
+                disabled={busy}
+                onClick={() => setConfirmandoVaciar(true)}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                </svg>
+                Vaciar
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   )
 }

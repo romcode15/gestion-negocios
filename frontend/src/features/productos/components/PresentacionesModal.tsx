@@ -149,12 +149,12 @@ export function PresentacionesModal({ producto, onClose }: Props) {
               <strong>{p.nombre}</strong>: {textoEquivalencia(p.nombre, p.factor, producto.unidad)} · precio {p.precio_venta}
               {p.codigo_barras ? ` · código ${p.codigo_barras}` : ''}
               {p.activo ? '' : ' · inactiva'}{' '}
-              <Button type="button" onClick={() => abrirEditar(p)} aria-label={`Editar presentación ${p.nombre}`}>Editar</Button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => abrirEditar(p)} aria-label={`Editar presentación ${p.nombre}`}>Editar</Button>
             </li>
           ))}
         </ul>
       )}
-      {edicion === null && <Button type="button" onClick={abrirCrear}>Nueva presentación</Button>}
+      {edicion === null && <div className="inline-note-actions"><Button type="button" variant="primary" size="sm" onClick={abrirCrear}>Nueva presentación</Button></div>}
       {edicion !== null && (
         <form onSubmit={guardar} noValidate><fieldset disabled={guardando}>
           <TextField label="Nombre" name="nombre" value={form.nombre} errors={errores.nombre ?? []} autoComplete="off" onChange={campo('nombre')} />
@@ -171,11 +171,13 @@ export function PresentacionesModal({ producto, onClose }: Props) {
             </label>
           )}
           {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
-          <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar presentación'}</Button>{' '}
-          <Button type="button" onClick={cerrarForm} disabled={guardando}>Cancelar</Button>
+          <div className="inline-note-actions">
+            <Button type="submit" variant="primary" size="sm" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar presentación'}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={cerrarForm} disabled={guardando}>Cancelar</Button>
+          </div>
         </fieldset></form>
       )}
-      <Button type="button" disabled={guardando} onClick={onClose}>Cerrar</Button>
+      <div className="inline-note-actions"><Button type="button" variant="secondary" size="sm" disabled={guardando} onClick={onClose}>Cerrar</Button></div>
     </Modal>
   )
 }

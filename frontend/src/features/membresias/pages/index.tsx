@@ -4,10 +4,12 @@ import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import { AccessDenied } from '../../../components/feedback/Feedback'
+import { Button } from '../../../components/ui/Button'
 import { cargarPaginasRoles, cargarPaginasRolesAsignables } from '../catalogo'
 import type { Rol } from '../../roles/types'
 import { listarMembresias } from '../api'
-import { CrearMembresiaForm } from '../components/CrearMembresiaForm'
+import { CambiarRolModal } from '../components/CambiarRolForm'
+import { CrearMembresiaModal } from '../components/CrearMembresiaForm'
 import { ListaMembresias } from '../components/ListaMembresias'
 import { conRoles, opcionesDeRoles } from '../seleccion'
 import type { EstadoRoles } from '../seleccion'
@@ -25,6 +27,8 @@ export function MembresiasPage() {
   const puedeListarRoles = usePermiso('listar_roles')
   const [page, setPage] = useState(1)
   const [mensaje, setMensaje] = useState('')
+  const [modalCrear, setModalCrear] = useState(false)
+  const [editandoRol, setEditandoRol] = useState<Membresia | null>(null)
 
   // Sin permiso o sin negocio activo no se lanza ninguna consulta de contexto.
   const cargarMembresias = useCallback(({ signal }: ContextoConsulta) => {
@@ -72,8 +76,6 @@ export function MembresiasPage() {
     consultaMembresias.reintentar()
   }
 
-  // Un cambio de rol propio cambia permisos y navegación. restaurar() vuelve a
-  // evaluar la sesión; se restaura el negocio activo si la nueva sesión lo conserva.
   async function recargarSesion() {
     await store.restaurar()
     if (negocioId !== null) {
@@ -81,14 +83,28 @@ export function MembresiasPage() {
     }
   }
 
+  function trasCrear(membresia: Membresia) {
+    setMensaje('Miembro ' + membresia.usuario.username + ' incorporado.')
+    refrescar()
+  }
+
   function trasCambiarRol(actualizada: Membresia) {
     setMensaje('Rol de ' + actualizada.usuario.username + ' actualizado.')
+    setEditandoRol(null)
     refrescar()
     if (actualizada.usuario.id === sesion?.usuario.id) void recargarSesion()
   }
 
   return <>
-    <PageHeading title="Membresías del negocio" description="Administra las cuentas de tu equipo y asigna los roles de este negocio." />
+    <PageHeading
+      title="Membresías del negocio"
+      description="Administra las cuentas de tu equipo y asigna los roles de este negocio."
+      actions={negocioId !== null && puedeCrear ? (
+        <Button variant="primary" onClick={() => { setMensaje(''); setModalCrear(true) }}>
+          Incorporar miembro
+        </Button>
+      ) : undefined}
+    />
     {mensaje && <p role="status">{mensaje}</p>}
     {negocioId === null && <p className="feedback" role="note">Selecciona un negocio activo para ver sus membresías.</p>}
     {!puedeListar && <AccessDenied />}
@@ -96,9 +112,30 @@ export function MembresiasPage() {
       page={page} pagina={consultaMembresias.data} pendiente={consultaMembresias.pending}
       error={consultaMembresias.error} rolesPorId={rolesPorId} estadoRoles={estadoRoles}
       negocioId={negocioId} puedeAsignar={puedeAsignar}
-      onPagina={setPage} onReintentar={consultaMembresias.reintentar} onActualizado={trasCambiarRol} />}
-    {puedeCrear && <CrearMembresiaForm negocioId={negocioId} estadoRoles={estadoRoles} onCreado={refrescar} />}
+      onPagina={setPage} onReintentar={consultaMembresias.reintentar}
+      onActualizado={trasCambiarRol}
+      onCambiarRol={puedeAsignar ? (m) => { setMensaje(''); setEditandoRol(m) } : undefined}
+    />}
     {!puedeCrear && <p className="feedback" role="note">No tienes permiso para incorporar miembros.</p>}
     {!puedeAsignar && <p className="feedback" role="note">No tienes permiso para cambiar roles.</p>}
+    {puedeCrear && (
+      <CrearMembresiaModal
+        open={modalCrear}
+        onClose={() => setModalCrear(false)}
+        negocioId={negocioId}
+        estadoRoles={estadoRoles}
+        onCreado={trasCrear}
+      />
+    )}
+    {puedeAsignar && editandoRol && (
+      <CambiarRolModal
+        key={editandoRol.id + ':' + editandoRol.rol_id}
+        membresia={editandoRol}
+        negocioId={negocioId}
+        estadoRoles={estadoRoles}
+        onClose={() => setEditandoRol(null)}
+        onActualizado={trasCambiarRol}
+      />
+    )}
   </>
 }

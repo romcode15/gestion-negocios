@@ -4,9 +4,10 @@ import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
 import type { Pagina } from '../../../api/types'
 import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
+import { Button } from '../../../components/ui/Button'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { usePermisosDelegables } from '../components/usePermisosDelegables'
-import { CrearRolForm } from '../components/CrearRolForm'
+import { CrearRolModal } from '../components/CrearRolForm'
 import { listarRoles } from '../api'
 import type { Rol } from '../types'
 import { PageHeading } from '../../../components/ui/PageHeading'
@@ -16,23 +17,42 @@ export function RolesPage() {
   const puedeListar = usePermiso('listar_roles')
   const puedeCrear = usePermiso('crear_rol')
   const [refresco, setRefresco] = useState(0)
+  const [modalAbierto, setModalAbierto] = useState(false)
+  const [mensaje, setMensaje] = useState('')
 
   return (
     <section>
-      <PageHeading title="Roles del negocio" description="Consulta los roles y configura los permisos delegables de tu equipo." />
+      <PageHeading
+        title="Roles del negocio"
+        description="Consulta los roles y configura los permisos delegables de tu equipo."
+        actions={negocioId !== null && puedeCrear ? (
+          <Button variant="primary" onClick={() => { setMensaje(''); setModalAbierto(true) }}>
+            Crear rol
+          </Button>
+        ) : undefined}
+      />
       {negocioId === null ? (
         <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus roles.</EmptyState>
       ) : !puedeListar && !puedeCrear ? (
         <AccessDenied />
       ) : (
-        // key={negocioId}: al cambiar de negocio se borra el formulario, las opciones y los errores
         <div key={negocioId}>
-          {puedeCrear && <CrearRolForm onCreado={() => setRefresco((n) => n + 1)} />}
+          {mensaje && <p role="status">{mensaje}</p>}
           {puedeListar && (puedeCrear ? (
             <RolesConNombres key={refresco} />
           ) : (
             <TablaRoles key={refresco} nombres={null} />
           ))}
+          {puedeCrear && (
+            <CrearRolModal
+              open={modalAbierto}
+              onClose={() => setModalAbierto(false)}
+              onCreado={(rol) => {
+                setMensaje(`Rol «${rol.nombre}» creado correctamente.`)
+                setRefresco((n) => n + 1)
+              }}
+            />
+          )}
         </div>
       )}
     </section>

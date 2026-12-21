@@ -100,7 +100,7 @@ function OpenModal({ title, description, busy = false, onClose, children, initia
       <div ref={dialogRef} className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined} aria-busy={busy} tabIndex={-1}>
         <header className="modal-header"><div><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
-          <Button className="modal-close" disabled={busy} onClick={onClose} aria-label="Cerrar diálogo">×</Button>
+          <Button variant="ghost" size="sm" className="modal-close" disabled={busy} onClick={onClose} aria-label="Cerrar diálogo">×</Button>
         </header>
         <div className="modal-body">{children}</div>
       </div>

@@ -10,6 +10,7 @@ import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import { actualizarAtributo, crearAtributo, listarAtributos } from '../api'
 import type { ActualizarAtributoSolicitud, CrearAtributoSolicitud, DefinicionAtributo, OpcionAtributo, TipoAtributo } from '../atributos'
@@ -89,19 +90,19 @@ export function AtributosCategoria({ categoria, puedeEditar, onClose }: Props) {
           { key: 'etiqueta', header: 'Etiqueta', render: (a: DefinicionAtributo) => a.etiqueta },
           { key: 'tipo', header: 'Tipo', render: (a: DefinicionAtributo) => TIPOS.find((t) => t.valor === a.tipo)?.etiqueta ?? a.tipo },
           { key: 'obligatorio', header: 'Obligatorio', render: (a: DefinicionAtributo) => (a.obligatorio ? 'Sí' : 'No') },
-          { key: 'estado', header: 'Estado', render: (a: DefinicionAtributo) => (a.activo ? 'Activo' : 'Inactivo') },
+          { key: 'estado', header: 'Estado', render: (a: DefinicionAtributo) => <StatusBadge active={a.activo} /> },
           ...(puedeEditar
             ? [{
                 key: 'acciones',
                 header: 'Acciones',
                 render: (a: DefinicionAtributo) => (
-                  <>
-                    <Button type="button" onClick={() => { setMensaje(null); setErrorEstado(null); setFormulario({ modo: 'editar', atributo: a }) }}
-                      aria-label={`Editar ${a.etiqueta}`}>Editar</Button>{' '}
-                    <Button type="button" onClick={() => void cambiarEstado(a)} aria-label={`${a.activo ? 'Desactivar' : 'Activar'} ${a.etiqueta}`}>
+                  <div className="table-actions">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => { setMensaje(null); setErrorEstado(null); setFormulario({ modo: 'editar', atributo: a }) }}
+                      aria-label={`Editar ${a.etiqueta}`}>Editar</Button>
+                    <Button type="button" variant={a.activo ? 'danger' : 'secondary'} size="sm" onClick={() => void cambiarEstado(a)} aria-label={`${a.activo ? 'Desactivar' : 'Activar'} ${a.etiqueta}`}>
                       {a.activo ? 'Desactivar' : 'Activar'}
                     </Button>
-                  </>
+                  </div>
                 ),
               }]
             : []),
@@ -256,10 +257,10 @@ function FormularioAtributo({ categoria, inicial, onCancelar, onGuardado }: {
         )}
         {errorGeneral && <ErrorMessage>{errorGeneral}</ErrorMessage>}
         {(errores.non_field_errors ?? []).map((m) => <ErrorMessage key={m}>{m}</ErrorMessage>)}
-        <p>
-          <Button type="submit" pending={pending} pendingLabel="Guardando…">{inicial ? 'Guardar atributo' : 'Crear atributo'}</Button>{' '}
-          <Button type="button" onClick={onCancelar} disabled={pending}>Cancelar</Button>
-        </p>
+        <div className="inline-note-actions">
+          <Button type="submit" variant="primary" size="sm" pending={pending} pendingLabel="Guardando…">{inicial ? 'Guardar atributo' : 'Crear atributo'}</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onCancelar} disabled={pending}>Cancelar</Button>
+        </div>
       </fieldset>
     </form>
   )

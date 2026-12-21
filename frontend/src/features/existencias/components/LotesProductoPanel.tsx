@@ -1,13 +1,16 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiException } from '../../../api/errors'
 import { usePermiso } from '../../../app/providers/SessionContext'
 import { useConsultaContexto } from '../../../app/providers/useConsultaContexto'
 import type { ContextoConsulta } from '../../../app/providers/useConsultaContexto'
-import { ApiFeedback } from '../../../components/feedback/ApiFeedback'
-import { EmptyState, Loading } from '../../../components/feedback/Feedback'
+import { Loading } from '../../../components/feedback/Feedback'
 import { Button } from '../../../components/ui/Button'
+import { FilterBar } from '../../../components/ui/FilterBar'
+import { PaginatedTable } from '../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../components/ui/SelectField'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import type { StatusTone } from '../../../components/ui/StatusBadge'
 import { TextField } from '../../../components/ui/TextField'
 import { listarLotes, obtenerTransicionLotes } from '../api'
 import type { Existencia, FiltrosLotes, LoteSaldo, TransicionLotes } from '../types'
@@ -22,11 +25,11 @@ const ESTADOS = [
   { value: 'sin_fecha', label: 'Sin fecha' },
 ] as const
 
-function etiquetaEstado(estado: string) {
-  if (estado === 'proximo') return 'Próximo a vencer'
-  if (estado === 'vencido') return 'Vencido'
-  if (estado === 'sin_fecha') return 'Sin fecha'
-  return 'Vigente'
+function estadoInfo(estado: string): { label: string; tone: StatusTone } {
+  if (estado === 'proximo') return { label: 'Próximo a vencer (alerta)', tone: 'warning' }
+  if (estado === 'vencido') return { label: 'Vencido (no vendible)', tone: 'danger' }
+  if (estado === 'sin_fecha') return { label: 'Sin fecha', tone: 'neutral' }
+  return { label: 'Vigente', tone: 'success' }
 }
 
 export function LotesProductoPanel({ existencia, refreshKey, onTransicionar }: Props) {
@@ -80,7 +83,7 @@ export function LotesProductoPanel({ existencia, refreshKey, onTransicionar }: P
         <>
           <p role="note">Este producto aún no controla lotes. La transición distribuye el saldo actual en lotes sin ingresar stock nuevo.</p>
           {puedeTransicionar && (
-            <Button type="button" onClick={() => onTransicionar(existencia)}>Transicionar a lotes</Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => onTransicionar(existencia)}>Transicionar a lotes</Button>
           )}
         </>
       )}
@@ -91,7 +94,7 @@ export function LotesProductoPanel({ existencia, refreshKey, onTransicionar }: P
           {transicion && transicion !== 'cargando' && transicion !== 'error' && (
             <p role="note">Transición registrada: {transicion.cantidad} {existencia.producto.unidad} distribuidos (versión {transicion.version_anterior} → {transicion.version_posterior}).</p>
           )}
-          <form onSubmit={filtrar} aria-label="Filtrar lotes">
+          <FilterBar ariaLabel="Filtrar lotes" onSubmit={filtrar} submitLabel="Aplicar">
             <TextField label="Buscar lote por código" name="search_lote" value={search} onChange={(ev) => setSearch(ev.target.value)} maxLength={150} />
             <SelectField label="Estado" name="estado_lote" value={estado} onChange={(ev) => { setEstado(ev.target.value as FiltrosLotes['estado'] | ''); setPage(1) }}>
               {ESTADOS.map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
@@ -100,36 +103,26 @@ export function LotesProductoPanel({ existencia, refreshKey, onTransicionar }: P
               <option value="true">Con stock</option>
               <option value="false">Incluye en cero</option>
             </SelectField>
-            <Button type="submit">Aplicar</Button>
-          </form>
-          {pending && <Loading>Cargando lotes…</Loading>}
-          {!pending && error && <ApiFeedback error={error} onRetry={reintentar} />}
-          {!pending && !error && data && data.results.length === 0 && <EmptyState title="Sin lotes para este filtro" />}
-          {!pending && !error && data && data.results.length > 0 && (
-            <div className="table-scroll" role="region" aria-label="Lotes" tabIndex={0}>
-              <table>
-                <thead><tr><th>Código</th><th>Vencimiento</th><th>Estado</th><th>Saldo físico</th><th>Vendible</th></tr></thead>
-                <tbody>
-                  {data.results.map((lote: LoteSaldo) => (
-                    <tr key={lote.id}>
-                      <td>{lote.codigo}</td>
-                      <td>{lote.fecha_vencimiento ?? 'Sin fecha'}</td>
-                      <td>{etiquetaEstado(lote.estado)}{lote.estado === 'vencido' ? ' (no vendible)' : ''}{lote.estado === 'proximo' ? ' (alerta)' : ''}</td>
-                      <td>{lote.cantidad}</td>
-                      <td>{lote.vendible}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {data && (data.previous || data.next) && (
-            <p>
-              <Button type="button" disabled={!data.previous || pending} onClick={() => setPage((p) => Math.max(1, p - 1))}>Anterior</Button>{' '}
-              <span>Página {page}</span>{' '}
-              <Button type="button" disabled={!data.next || pending} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
-            </p>
-          )}
+          </FilterBar>
+          <PaginatedTable
+            title="Lotes"
+            loadingLabel="Cargando lotes…"
+            emptyTitle="Sin lotes para este filtro"
+            page={page}
+            pagina={data}
+            pending={pending}
+            error={error}
+            onPage={setPage}
+            onRetry={reintentar}
+            rowKey={(lote: LoteSaldo) => lote.id}
+            columns={[
+              { key: 'codigo', header: 'Código', render: (lote: LoteSaldo) => lote.codigo },
+              { key: 'vencimiento', header: 'Vencimiento', render: (lote: LoteSaldo) => lote.fecha_vencimiento ?? 'Sin fecha' },
+              { key: 'estado', header: 'Estado', render: (lote: LoteSaldo) => { const info = estadoInfo(lote.estado); return <StatusBadge label={info.label} tone={info.tone} /> } },
+              { key: 'cantidad', header: 'Saldo físico', render: (lote: LoteSaldo) => lote.cantidad },
+              { key: 'vendible', header: 'Vendible', render: (lote: LoteSaldo) => lote.vendible },
+            ]}
+          />
         </>
       )}
     </section>

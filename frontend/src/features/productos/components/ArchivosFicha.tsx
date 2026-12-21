@@ -149,9 +149,9 @@ function Contenido({ productoId, puedeEditar, capacidades, onBusyChange }: Archi
           {items.map((item) => (
             <li key={item.id}>
               <strong>{item.nombre_original}</strong> · {item.tipo} · {tamanoLegible(item.tamano)} · {item.activo ? 'Activo' : 'Dado de baja'}{' '}
-              <Button type="button" disabled={pendiente !== null} onClick={() => { void previsualizar(item) }} aria-label={`Ver ${item.nombre_original}`}>Ver</Button>{' '}
+              <Button type="button" variant="secondary" size="sm" disabled={pendiente !== null} onClick={() => { void previsualizar(item) }} aria-label={`Ver ${item.nombre_original}`}>Ver</Button>{' '}
               {puedeEditar && (
-                <Button type="button" disabled={pendiente !== null} onClick={() => { void cambiarActivo(item) }}
+                <Button type="button" variant={item.activo ? 'danger' : 'secondary'} size="sm" disabled={pendiente !== null} onClick={() => { void cambiarActivo(item) }}
                   aria-label={`${item.activo ? 'Dar de baja' : 'Reactivar'} ${item.nombre_original}`}>
                   {item.activo ? 'Dar de baja' : 'Reactivar'}
                 </Button>
@@ -178,7 +178,7 @@ function Contenido({ productoId, puedeEditar, capacidades, onBusyChange }: Archi
               <input ref={inputRef} type="file" name="archivo" disabled={pendiente !== null} accept={LIMITES_ARCHIVO[tipo].accept} onChange={alElegirArchivo} />
             </label>
             {errorLocal && <p role="alert">{errorLocal}</p>}
-            <Button type="submit" disabled={pendiente !== null}>{pendiente === 'subir' ? 'Subiendo…' : 'Subir archivo'}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={pendiente !== null}>{pendiente === 'subir' ? 'Subiendo…' : 'Subir archivo'}</Button>
           </form>
         )
       )}

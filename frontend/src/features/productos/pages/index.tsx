@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { usePermiso, useSesion } from '../../../app/providers/SessionContext'
 import { AccessDenied, EmptyState } from '../../../components/feedback/Feedback'
 import { Button } from '../../../components/ui/Button'
+import { PageHeading } from '../../../components/ui/PageHeading'
 import { TextField } from '../../../components/ui/TextField'
 import { ListaProductos } from '../components/ListaProductos'
 import { PresentacionesModal } from '../components/PresentacionesModal'
@@ -15,9 +16,11 @@ export function ProductosPage() {
   const { negocioId } = useSesion()
   return (
     <section>
-      <h1>Productos</h1>
       {negocioId === null
-        ? <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus productos.</EmptyState>
+        ? <>
+            <PageHeading title="Productos" description="Gestiona el catálogo, precios, presentaciones y ficha de cada producto." eyebrow="CATÁLOGO" />
+            <EmptyState title="Sin negocio activo">Selecciona un negocio para ver sus productos.</EmptyState>
+          </>
         : <ProductosNegocio key={negocioId} />}
     </section>
   )
@@ -35,7 +38,12 @@ function ProductosNegocio() {
   const [idTexto, setIdTexto] = useState('')
   const [errorId, setErrorId] = useState<string[]>([])
 
-  if (!puedeListar && !puedeCrear && !puedeEditar) return <AccessDenied />
+  if (!puedeListar && !puedeCrear && !puedeEditar) {
+    return <>
+      <PageHeading title="Productos" description="Gestiona el catálogo, precios, presentaciones y ficha de cada producto." eyebrow="CATÁLOGO" />
+      <AccessDenied />
+    </>
+  }
 
   function abrirPorId(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -48,9 +56,16 @@ function ProductosNegocio() {
 
   return (
     <>
-      {puedeCrear && (
-        <p><Button type="button" onClick={() => { setMensaje(null); setModal({ modo: 'crear' }) }}>Crear producto</Button></p>
-      )}
+      <PageHeading
+        title="Productos"
+        description="Gestiona el catálogo, precios, presentaciones y ficha de cada producto."
+        eyebrow="CATÁLOGO"
+        actions={puedeCrear ? (
+          <Button type="button" variant="primary" onClick={() => { setMensaje(null); setModal({ modo: 'crear' }) }}>
+            Crear producto
+          </Button>
+        ) : undefined}
+      />
       {mensaje && <p role="status">{mensaje}</p>}
 
       {puedeListar
@@ -59,11 +74,11 @@ function ProductosNegocio() {
             onPresentaciones={puedeEditar ? (p) => { setMensaje(null); setPresentacionesDe(p) } : null}
             onFicha={(p) => { setMensaje(null); setFichaDe(p) }} />
         : puedeEditar && (
-          <form onSubmit={abrirPorId}>
+          <form className="inline-id-form" onSubmit={abrirPorId}>
             <p>No tienes permiso para listar productos. Puedes editar uno si conoces su ID.</p>
             <TextField label="ID del producto" name="producto_id" inputMode="numeric"
               value={idTexto} onChange={(e) => setIdTexto(e.target.value)} errors={errorId} autoComplete="off" />
-            <Button type="submit">Abrir producto</Button>
+            <Button type="submit" variant="primary">Abrir producto</Button>
           </form>
         )}
 

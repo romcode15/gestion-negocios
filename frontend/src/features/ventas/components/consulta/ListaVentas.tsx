@@ -6,8 +6,10 @@ import { useConsultaContexto } from '../../../../app/providers/useConsultaContex
 import type { ContextoConsulta } from '../../../../app/providers/useConsultaContexto'
 import { Button } from '../../../../components/ui/Button'
 import type { TableColumn } from '../../../../components/ui/DataTable'
+import { FilterBar } from '../../../../components/ui/FilterBar'
 import { PaginatedTable } from '../../../../components/ui/PaginatedTable'
 import { SelectField } from '../../../../components/ui/SelectField'
+import { StatusBadge } from '../../../../components/ui/StatusBadge'
 import { TextField } from '../../../../components/ui/TextField'
 import { listarVentas } from '../../api'
 import type { EstadoVenta, FiltrosVentas, VentaResumen } from '../../types'
@@ -117,46 +119,39 @@ export function ListaVentas({ seleccionadoId, refreshKey, onSeleccionar }: Lista
 
   const columnas: TableColumn<VentaResumen>[] = [
     { key: 'id', header: 'ID', render: (venta) => (
-      <button type="button" aria-pressed={seleccionadoId === venta.id}
+      <Button type="button" variant="ghost" size="sm" className="table-link-btn" aria-pressed={seleccionadoId === venta.id}
         aria-label={'Abrir detalle de la venta ' + venta.id} onClick={() => onSeleccionar(venta)}>
         {venta.id}
-      </button>
+      </Button>
     ) },
     { key: 'fecha', header: 'Fecha', render: (venta) => <time dateTime={venta.creado_en}>{formatearFecha(venta.creado_en)}</time> },
     { key: 'vendedor', header: 'Vendedor', render: (venta) => venta.vendedor.username },
-    { key: 'estado', header: 'Estado', render: (venta) => venta.estado },
+    { key: 'estado', header: 'Estado', render: (venta) => <StatusBadge label={venta.estado} tone={venta.estado === 'confirmada' ? 'success' : 'danger'} /> },
     { key: 'total', header: 'Total', render: (venta) => venta.total },
   ]
 
   if (!puedeListar) return <p role="note">El listado de ventas requiere el permiso listar_ventas.</p>
 
   return <>
-    <form onSubmit={aplicar} role="search" aria-label="Filtrar ventas">
-      <h2>Filtros de ventas</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0 14px' }}>
-        <TextField id="ventas-search" name="search" label="Buscar en observaciones, nombre o SKU"
-          value={filtros.search} maxLength={150} autoComplete="off"
-          errors={errores.search ? [errores.search] : undefined}
-          onChange={(evento) => cambiar('search', evento.target.value)} />
-        <SelectField id="ventas-estado" name="estado" label="Estado" value={filtros.estado}
-          errors={errores.estado ? [errores.estado] : undefined}
-          onChange={(evento) => cambiar('estado', evento.target.value)}>
-          <option value="">Todos los estados</option>
-          {ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
-        </SelectField>
-        <TextField id="ventas-desde" name="desde" label="Desde" type="date" value={filtros.desde}
-          errors={errores.desde ? [errores.desde] : undefined}
-          onChange={(evento) => cambiar('desde', evento.target.value)} />
-        <TextField id="ventas-hasta" name="hasta" label="Hasta" type="date" value={filtros.hasta}
-          hint="El límite superior es exclusivo: se incluye el día completo indicado."
-          errors={errores.hasta ? [errores.hasta] : undefined}
-          onChange={(evento) => cambiar('hasta', evento.target.value)} />
-      </div>
-      <div className="filtros-acciones">
-        <Button type="submit">Aplicar filtros</Button>
-        <Button type="button" onClick={limpiar}>Limpiar filtros</Button>
-      </div>
-    </form>
+    <FilterBar ariaLabel="Filtrar ventas" title="Filtros de ventas" onSubmit={aplicar} submitLabel="Aplicar filtros" onReset={limpiar}>
+      <TextField id="ventas-search" name="search" label="Buscar en observaciones, nombre o SKU"
+        value={filtros.search} maxLength={150} autoComplete="off"
+        errors={errores.search ? [errores.search] : undefined}
+        onChange={(evento) => cambiar('search', evento.target.value)} />
+      <SelectField id="ventas-estado" name="estado" label="Estado" value={filtros.estado}
+        errors={errores.estado ? [errores.estado] : undefined}
+        onChange={(evento) => cambiar('estado', evento.target.value)}>
+        <option value="">Todos los estados</option>
+        {ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+      </SelectField>
+      <TextField id="ventas-desde" name="desde" label="Desde" type="date" value={filtros.desde}
+        errors={errores.desde ? [errores.desde] : undefined}
+        onChange={(evento) => cambiar('desde', evento.target.value)} />
+      <TextField id="ventas-hasta" name="hasta" label="Hasta" type="date" value={filtros.hasta}
+        hint="El límite superior es exclusivo: se incluye el día completo indicado."
+        errors={errores.hasta ? [errores.hasta] : undefined}
+        onChange={(evento) => cambiar('hasta', evento.target.value)} />
+    </FilterBar>
     <PaginatedTable
       title="Listado de ventas"
       loadingLabel="Cargando ventas…"
