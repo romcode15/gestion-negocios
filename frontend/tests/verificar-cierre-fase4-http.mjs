@@ -14,7 +14,7 @@ export async function verificarCierreFase4(ctx) {
   const dialog = () => q('[role="dialog"]')
   const texto = (s) => document.body.textContent.includes(s)
   const click = async (button) => { assert.ok(button, document.body.textContent.slice(-2500)); await act(async () => button.click()) }
-  const boton = (text, parent = document) => [...parent.querySelectorAll('button')].find((b) => b.textContent.trim() === text || b.getAttribute('aria-label') === text)
+  const boton = (text, parent = document) => [...parent.querySelectorAll('button')].find((b) => b.textContent.trim() === text || b.getAttribute('aria-label') === text || b.getAttribute('aria-label')?.startsWith(text + ' '))
   const cerrar = async () => { await click(q('.modal-close', dialog())); await until(() => !dialog(), 'cerrar modal') }
   const doble = async (form) => { assert.ok(form); await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) }) }
   const all = async (list) => { const out = []; for (let page = 1; ; page++) { const p = await inAct(() => list({ page })); out.push(...p.results); if (!p.next) return out } }
