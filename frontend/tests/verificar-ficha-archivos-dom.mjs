@@ -147,13 +147,14 @@ try {
   await flush()
   for (let i = 0; i < 40 && !/No hay productos/.test(document.body.textContent); i++) await flush()
   assert.match(document.body.textContent, /No hay productos/, 'Con el código 7701 no debe quedar ningún producto de la semilla.')
-  assert.equal(document.querySelectorAll('[aria-label^="Ficha de "]').length, 0)
+  assert.equal(document.querySelectorAll('[aria-label^="Ver ficha de "]').length, 0)
   console.log('OK filtros de marca, fabricante y código validados; el filtro por código llega a la API.')
 
   await act(async () => { inputSetter.call(campoFiltro('codigo_barras'), ''); campoFiltro('codigo_barras').dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
   await act(async () => filtro.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
   await flush()
-  await act(async () => document.querySelector('[aria-label="Ficha de COMUN-01"], [aria-label^="Ficha de "]')?.click())
+  for (let i = 0; i < 40 && !document.querySelector('[aria-label^="Ver ficha de "]'); i++) await flush()
+  await clic(document.querySelector('[aria-label^="Ver ficha de "]'))
   await esperarTexto(/Datos básicos/, 'El botón Ficha debe abrir la ficha del producto.')
   console.log('OK botón Ficha abre la ficha desde la lista.')
 } finally {

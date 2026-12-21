@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Pagina } from '../../../../api/types'
 import { useConsultaContexto } from '../../../../app/providers/useConsultaContexto'
@@ -12,6 +12,7 @@ import type { SelectorProductosVentaProps } from '../shared/contracts'
 import { ProductoVentaOpcion } from './ProductoVentaOpcion'
 
 export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCarrito = [] }: SelectorProductosVentaProps) {
+  const busquedaId = useId()
   const [page, setPage] = useState(1)
   const [texto, setTexto] = useState('')
   const [search, setSearch] = useState('')
@@ -33,7 +34,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
   }
 
   return (
-    <div className="nv-search-card">
+    <section className="nv-search-card" aria-label="Productos para vender">
       <div className="nv-search-header">
         <span className="nv-search-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -57,6 +58,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
           style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}
         >
           <div style={{ flex: 1, position: 'relative' }}>
+            <label className="sr-only" htmlFor={busquedaId}>Buscar por nombre, SKU o código de barras</label>
             <svg
               width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
@@ -65,7 +67,7 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
             </svg>
             <input
-              type="search" name="search" value={texto} maxLength={150} autoComplete="off"
+              id={busquedaId} type="search" name="search" value={texto} maxLength={150} autoComplete="off"
               placeholder="Buscar por nombre, SKU o código…"
               onChange={(e) => setTexto(e.target.value)}
               style={{ width: '100%', padding: '9px 10px 9px 34px', fontSize: '.8rem', border: '1.5px solid var(--border)', borderRadius: '8px', background: 'var(--surface-raised)', color: 'var(--text)' }}
@@ -106,16 +108,16 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
         {/* Paginación */}
         {data && (data.previous !== null || data.next !== null) && (
           <div className="nv-pagination" style={{ marginTop: '12px' }}>
-            <Button type="button" variant="secondary" size="sm" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>
+            <Button type="button" variant="secondary" size="sm" aria-label="Anterior" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>
               ← Anterior
             </Button>
             <span>Página {page}</span>
-            <Button type="button" variant="secondary" size="sm" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>
+            <Button type="button" variant="secondary" size="sm" aria-label="Siguiente" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>
               Siguiente →
             </Button>
           </div>
         )}
       </div>
-    </div>
+    </section>
   )
 }

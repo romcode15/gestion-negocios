@@ -99,7 +99,7 @@ export async function verificarVentasIntegracion(ctx) {
   const posts = requests.slice(start).filter(postVenta)
   assert.equal(posts.length, 2); assert.deepEqual(posts[0].payload, posts[1].payload)
   assert.equal(document.querySelectorAll('[aria-label="Carrito de venta"] tbody tr').length, 0)
-  const allMine = await inAct(() => ventas.obtenerVenta(shop.id, Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent)))
+  const allMine = await inAct(() => ventas.obtenerVenta(shop.id, Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))))
   assert.equal(allMine.total, '0.02'); assert.equal(allMine.detalles.length, 2)
   assert.equal(requests.slice(start).some((r) => /\/negocios\/\d+\/(productos|categorias|existencias)\//.test(r.path)), false)
   await inAct(() => assert.rejects(() => ventas.listarVentas(shop.id), (e) => e.code === 'permission_denied'))
@@ -160,7 +160,7 @@ export async function verificarVentasIntegracion(ctx) {
   const conflictKey = requests.filter(postVenta).at(-1).payload.clave_operacion
   const second = await confirmar()
   assert.notEqual(second.payload.clave_operacion, conflictKey)
-  const segundaId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent)
+  const segundaId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))
   // CSRF auténtico sin repetir escritura automáticamente.
   await clickButton('Nueva venta'); await agregar(b)
   const csrfBefore = await resumen(); start = requests.length; omitirCsrf()
@@ -170,7 +170,7 @@ export async function verificarVentasIntegracion(ctx) {
   assert.deepEqual(await resumen(), csrfBefore)
   await clickButton('Reintentar envío')
   await until(() => document.querySelector('[aria-label="Resultado de la venta"]'), 'confirmación tras token renovado')
-  const terceraId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent)
+  const terceraId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))
   const csrfPosts = requests.slice(start).filter(postVenta)
   assert.deepEqual(csrfPosts[0].payload, csrfPosts[1].payload)
   // Dos pulsaciones síncronas con la respuesta retenida producen un solo POST.
@@ -183,7 +183,7 @@ export async function verificarVentasIntegracion(ctx) {
   await act(async () => held.release())
   await until(() => document.querySelector('[aria-label="Resultado de la venta"]'), 'resultado de doble clic')
   assert.equal(requests.slice(start).filter(postVenta).length, 1)
-  const cuartaId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent)
+  const cuartaId = Number(document.querySelector('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))
   // Conflicto al anular: consulta explícita, sin segunda devolución.
   await abrirAnulacion(segundaId, 'Intento después de anulación externa')
   await inAct(() => ventas.anularVenta(shop.id, segundaId, { clave_operacion: crypto.randomUUID(), motivo: 'Anulación externa ventas F3' }))

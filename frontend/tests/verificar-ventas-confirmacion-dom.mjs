@@ -159,7 +159,10 @@ try {
   const creada = (await ventasApi.listarVentas(1)).results[0]
   assert.ok(document.querySelector(RES), 'Se muestra el resultado.')
   assert.ok(texto(RES).includes('Venta confirmada'))
-  assert.ok(texto(RES).includes('ID de venta' + creada.id + 'Estadoconfirmada' + 'Total' + esperado), 'ID, estado y total canónicos: ' + texto(RES))
+  const datoResultado = (campo) => [...document.querySelectorAll(RES + ' dt')].find((dt) => dt.textContent === campo)?.nextElementSibling?.textContent
+  assert.equal(datoResultado('ID de venta'), '#' + creada.id)
+  assert.equal(datoResultado('Estado'), 'confirmada')
+  assert.equal(datoResultado('Total'), '$' + esperado)
   assert.equal(creada.total, esperado)
   assert.equal(ctl.draft.lineas.length, 0, 'El carrito se limpia al éxito.')
   assert.equal(await cuenta(), antes1[0] + 1)
@@ -200,7 +203,7 @@ try {
   assert.equal(await saldo(r1.id), antes3[1])
   assert.equal(ctl.draft.lineas[0].precio_unitario_esperado, viejo, 'No se acepta el precio nuevo solo.')
   await click(boton('Revisar precios'))
-  assert.ok(texto(SEC).includes(viejo + ' → ' + r1.precio_venta))
+  assert.ok(texto(SEC).includes('$' + viejo + ' → $' + r1.precio_venta))
   assert.equal(ctl.draft.lineas[0].precio_unitario_esperado, viejo, 'Revisar no cambia el carrito.')
   assert.equal(boton('Confirmar venta').disabled, true, 'Sigue bloqueado hasta aceptar.')
   await click(boton('Aceptar estado actual'))
@@ -350,7 +353,7 @@ try {
   assert.equal(document.querySelector(RES), null, 'La respuesta tardía se descarta.')
   assert.equal(ctl.draft.lineas.length, 0, 'El contexto anterior no reaparece.')
   assert.equal(ctl.busy, false)
-  assert.match(texto(SEC), /0 producto\(s\)/)
+  assert.equal(document.querySelector('[aria-label="Número de productos"]')?.textContent, '0')
   console.log('OK F6 contexto: cambiar de negocio descarta la respuesta tardía y no deja carrito ni resultado.')
 } finally {
   if (transporte && respaldo) transporte.request = respaldo

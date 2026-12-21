@@ -43,7 +43,7 @@ function boton(etiqueta, exigir = true) {
 const SECCION = 'section[aria-label="Carrito de venta"]'
 const filas = () => [...document.querySelectorAll(SECCION + ' tbody tr')]
 const campo = (id) => document.querySelector('input[name="cantidad-' + id + '"]')
-const total = () => document.querySelector(SECCION + ' p[aria-live="polite"]')?.textContent
+const total = () => document.querySelector(SECCION + ' [aria-live="polite"]')?.textContent.match(/\$([0-9]+\.[0-9]{2})/)?.[1]
 const alerta = () => document.querySelector(SECCION + ' [role="alert"]')?.textContent ?? null
 const producto = (id, extra = {}) => ({
   id, negocio_id: 1, sku: 'SKU-' + id, nombre: 'Producto ' + id, unidad: 'kg', precio_venta: '3.25', disponible: '10.000', ...extra,
@@ -116,7 +116,7 @@ try {
   // 1. Carrito vacío.
   await preparar()
   assert.ok(document.querySelector(SECCION))
-  assert.match(document.body.textContent, /El carrito está vacío/)
+  assert.match(document.body.textContent, /Carrito vacío/)
   assert.equal(filas().length, 0)
   assert.equal(boton('Vaciar carrito', false), null, 'Vacío no ofrece vaciar.')
   console.log('OK DOM vacío: mensaje claro y sin tabla ni botón de vaciar.')
@@ -129,12 +129,12 @@ try {
   assert.match(filas()[0].textContent, /3\.25/)
   assert.equal(campo(1).value, '0.002')
   assert.match(filas()[0].textContent, /0\.01/, '0.002 x 3.25 = 0.0065 sube a 0.01.')
-  assert.equal(total(), 'Total: 0.01')
+  assert.equal(total(), '0.01')
   await agregar(producto(1), '0.750')
   assert.equal(filas().length, 1, 'Repetir no crea otra fila.')
   assert.equal(campo(1).value, '0.752', 'El campo refleja la cantidad sumada desde fuera.')
   assert.match(filas()[0].textContent, /2\.44/)
-  assert.equal(total(), 'Total: 2.44')
+  assert.equal(total(), '2.44')
   console.log('OK DOM líneas: una fila por producto, cantidad sumada, subtotal HALF_UP y total.')
 
   // 3. Editar con Enter.
@@ -142,16 +142,16 @@ try {
   assert.equal(campo(1).value, '2.500')
   assert.equal(ctl.draft.lineas[0].cantidad, '2.500')
   assert.match(filas()[0].textContent, /8\.13/, '2.5 x 3.25 = 8.125 sube a 8.13.')
-  assert.equal(total(), 'Total: 8.13')
+  assert.equal(total(), '8.13')
   assert.equal(alerta(), null)
   console.log('OK DOM edición: Enter aplica, formatea a 3 decimales y recalcula.')
 
   // 4. Cantidad inválida: aviso, vuelve a la anterior y el borrador no cambia.
   await editar(1, 'abc', 'blur')
-  assert.match(alerta() ?? '', /No se aplicó/)
+  assert.match(alerta() ?? '', /Número inválido/)
   assert.equal(campo(1).value, '2.500')
   assert.equal(ctl.draft.lineas[0].cantidad, '2.500')
-  assert.equal(total(), 'Total: 8.13')
+  assert.equal(total(), '8.13')
   assert.equal(campo(1).getAttribute('aria-invalid'), 'true')
   for (const malo of ['0', '-1', '1,5', '1e3', '1.0005']) {
     await editar(1, malo, 'blur')
@@ -163,9 +163,9 @@ try {
   // 5. Unidad entera.
   await agregar(producto(2, { unidad: 'unidad', precio_venta: '0.10' }), '3')
   assert.equal(filas().length, 2)
-  assert.equal(total(), 'Total: 8.43')
+  assert.equal(total(), '8.43')
   await editar(2, '1.5')
-  assert.match(document.getElementById('cantidad-aviso-2')?.textContent ?? '', /enteras/)
+  assert.match(document.getElementById(campo(2).getAttribute('aria-describedby'))?.textContent ?? '', /enteros/)
   assert.equal(campo(2).value, '3.000')
   assert.equal(ctl.draft.lineas.find((l) => l.producto.id === 2).cantidad, '3.000')
   console.log('OK DOM unidad entera: 1.5 se rechaza con motivo y conserva la cantidad.')
@@ -184,26 +184,26 @@ try {
   // 7. Quitar una línea.
   await click(boton('Quitar Producto 2 del carrito'))
   assert.equal(filas().length, 1)
-  assert.equal(total(), 'Total: 8.13')
+  assert.equal(total(), '8.13')
   console.log('OK DOM quitar: la línea desaparece y el total se recalcula.')
 
   // 8. Vaciar con confirmación.
   await click(boton('Vaciar carrito'))
-  assert.match(document.body.textContent, /¿Quitar los 1 productos del carrito\?/)
+  assert.match(document.body.textContent, /¿Vaciar 1 producto\?/)
   await click(boton('Cancelar'))
   assert.equal(filas().length, 1, 'Cancelar no borra nada.')
   await click(boton('Vaciar carrito'))
   await click(boton('Sí, vaciar'))
   assert.equal(filas().length, 0)
-  assert.match(document.body.textContent, /El carrito está vacío/)
+  assert.match(document.body.textContent, /Carrito vacío/)
   console.log('OK DOM vaciar: pide confirmación, cancelar conserva y confirmar vacía.')
 
   // 9. Máximo de 100 productos.
   await act(async () => { for (let id = 1; id <= 100; id++) ctl.agregar(producto(id, { unidad: 'unidad' }), '1') })
   await flush()
   assert.equal(filas().length, 100)
-  assert.match(document.body.textContent, /100 de 100 productos distintos/)
-  assert.match(document.body.textContent, /Llegaste al máximo de 100/)
+  assert.equal(document.querySelector('.nv-cart-count')?.textContent, '100/100')
+  assert.match(document.body.textContent, /Límite de 100 productos distintos/)
   console.log('OK DOM máximo: 100 líneas y aviso de límite.')
 
   // 10. Envío en curso: se bloquea la edición.
