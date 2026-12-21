@@ -1,5 +1,14 @@
 # API tipada y cliente HTTP
 
+## Sucursales · #169
+
+`features/sucursales/api.ts` consume GET/POST
+`/negocios/{negocio_id}/sucursales/` desde la principal. El alta usa un UUID
+estable por cuerpo, cuenta nueva/existente y el rol asignado por el servidor.
+La sesión agrega `matriz_id`, `matriz_nombre` y `acceso_heredado`; el selector se
+actualiza mediante `store.actualizarSesion()`, conservando el local activo.
+Campos, errores, permisos y ejemplos: [contrato de sucursales](../backend/SUCURSALES.md).
+
 ## Ejecución HTTP única · Fase 4 / #132
 
 Base: `origin/dev` en `8742c86`, cierre B4 #123 integrado mediante PR #156.

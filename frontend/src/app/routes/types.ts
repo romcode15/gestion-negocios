@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 export interface EntradaModulo {
-  id: 'auth' | 'negocios' | 'roles' | 'membresias' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion' | 'marcas' | 'fabricantes'
+  id: 'auth' | 'negocios' | 'roles' | 'membresias' | 'categorias' | 'productos' | 'existencias' | 'movimientos' | 'nueva-venta' | 'ventas' | 'configuracion' | 'marcas' | 'fabricantes' | 'sucursales'
   label: string
   path: string
   Page: ComponentType

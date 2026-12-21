@@ -88,9 +88,11 @@ class SesionTests(TestCase):
         negocios = self.login().data["negocios"]
         self.assertEqual(negocios, [
             {"id": self.tienda.negocio.pk, "nombre": self.tienda.negocio.nombre,
-             "rol_id": self.rol_tienda.pk, "permisos": ["listar_roles"]},
+             "rol_id": self.rol_tienda.pk, "permisos": ["listar_roles"],
+             "matriz_id": None, "matriz_nombre": None, "acceso_heredado": False},
             {"id": self.ferreteria.negocio.pk, "nombre": self.ferreteria.negocio.nombre,
-             "rol_id": self.rol_ferreteria.pk, "permisos": ["listar_membresias"]},
+             "rol_id": self.rol_ferreteria.pk, "permisos": ["listar_membresias"],
+             "matriz_id": None, "matriz_nombre": None, "acceso_heredado": False},
         ])
 
     def test_sesion_refresca_roles_permisos_y_estados_sin_nuevo_login(self):

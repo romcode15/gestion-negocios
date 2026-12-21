@@ -1,5 +1,12 @@
 # Núcleo de datos de fase 1 · Issue #4
 
+## Sucursales · #169
+
+`Negocio.matriz` relaciona un local con su principal, sin mover los registros
+existentes. Agrega dirección y campos privados de idempotencia. El rol local
+predefinido es Administrador de sucursal; el acceso general se deriva desde la
+membresía de la matriz. Modelo vigente, migraciones y reglas: [SUCURSALES.md](SUCURSALES.md).
+
 ## Ampliación documentada para fase 4 · Issue #120
 
 El [contrato común](../fase4.md#contrato-técnico-b1--versión-1) y la [guía backend](fase4.md#modelos-que-prepara-b2) fijan los modelos y migraciones implementados por #121. `migrate` incorpora la base F4 conservando las tablas y registros de fases 1–3. Los endpoints nuevos se desarrollan en los siguientes issues.
@@ -26,7 +33,7 @@ from accesos.services import (
 | Modelo | Campos del núcleo y relaciones |
 |---|---|
 | Usuario | Se conserva cuentas.Usuario y su migración original; obtenerlo con get_user_model(). |
-| Negocio | id, nombre (150), tipo (100), activo=True. El nombre no es único; el tenant se identifica por ID. |
+| Negocio | id, nombre (150), tipo (100), activo=True, matriz opcional, direccion (250), clave_creacion y huella_creacion privadas. El nombre de sucursal es único por matriz; el tenant se identifica por ID. |
 | Permiso | id, codigo único (100), ambito: plataforma o negocio. |
 | Rol | id, nombre (150), negocio nullable, predefinido=False. Nombre único por negocio o dentro del ámbito global. |
 | RolPermiso | rol, permiso; par único. |

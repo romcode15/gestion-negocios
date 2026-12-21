@@ -1,4 +1,9 @@
-# API y seguridad · Fases 1–3
+# API y seguridad
+
+La [ampliación de sucursales #169](SUCURSALES.md) agrega GET/POST
+`negocios/{negocio_id}/sucursales/`, metadatos de matriz en la sesión y el rol
+Administrador de sucursal. Los permisos de gestión de sucursales son exclusivos
+del administrador general y se excluyen de los permisos delegables.
 
 ## Contrato de fase 4 · Issue #120
 

@@ -2,6 +2,10 @@
 
 Aplicación de fases 1–4 con React, TypeScript y Vite: acceso, administración, configuración, catálogo, archivos privados, inventario por lotes, ventas y anulación. Las pantallas consumen exclusivamente la API HTTP de Django.
 
+La [ampliación de sucursales #169](../backend/SUCURSALES.md) permite crear locales
+desde la sede principal, asignar un administrador local y actualizar el selector
+sin volver a iniciar sesión. Requiere aplicar las migraciones nuevas del backend.
+
 La base HTTP de #132 parte del cierre backend #123 integrado en dev mediante
 PR #156. Los contratos públicos están en [API.md](API.md); los módulos visuales
 posteriores siguen la [guía de fase 4](fase4.md) y el [contrato B1](../fase4.md).
@@ -34,6 +38,7 @@ y se inyectan mediante `tests/helpers/vite.mjs`, fuera del bundle operativo.
 |---|---|
 | Listar negocios o usuarios | `listar_negocios` o `listar_usuarios`, respectivamente |
 | Crear negocio o usuario | `crear_negocio` o `crear_usuario`, respectivamente |
+| Listar/crear sucursales | `listar_sucursales` / `crear_sucursal`; exclusivos del Administrador de negocio en su principal |
 | Listar roles | `listar_roles` |
 | Crear rol y consultar permisos delegables | `crear_rol`, sin exigir `listar_roles` |
 | Listar miembros | `listar_membresias` |

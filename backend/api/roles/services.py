@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
 from accesos.models import Rol, RolPermiso
+from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL
 from api.common.access import resolver_contexto_negocio, validar_permisos_delegables
 
 NOMBRE_EN_USO = "Ya existe un rol con ese nombre en este negocio."
@@ -21,6 +22,8 @@ def crear_rol(contexto, nombre, permiso_ids):
     ids = validar_permisos_delegables(contexto, permiso_ids)
     if nombre_en_uso(contexto.negocio.pk, nombre):
         raise ValidationError({"nombre": [NOMBRE_EN_USO]})
+    if nombre in (ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL):
+        raise ValidationError({"nombre": ["El nombre está reservado para un rol predefinido."]})
     try:
         with transaction.atomic():
             rol = Rol.objects.create(negocio=contexto.negocio, nombre=nombre, predefinido=False)

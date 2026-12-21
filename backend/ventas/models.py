@@ -5,7 +5,7 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.functions import Floor
 
-from accesos.models import Membresia
+from accesos.relaciones import pertenece_al_local
 from catalogo.models import ModeloDeNegocio, PATRON_SKU, Producto, tiene_fraccion
 from catalogo.unidades import CODIGOS_UNIDAD
 from catalogo.validacion import relacion_del_negocio
@@ -17,10 +17,10 @@ from .decimales import calcular_subtotal
 HUELLA_VALIDA = r"^[0-9a-f]{64}$"
 
 
-def validar_miembro(usuario_id, negocio_id, campo):
+def validar_miembro(usuario_id, negocio_id, campo, *, historico=False):
     # La vigencia y los permisos se revalidan en los servicios. La relación
     # histórica admite que el usuario o su membresía se desactiven después.
-    if usuario_id and negocio_id and not Membresia.objects.filter(usuario_id=usuario_id, negocio_id=negocio_id).exists():
+    if usuario_id and negocio_id and not pertenece_al_local(usuario_id, negocio_id, historico=historico):
         raise ValidationError({campo: "La cuenta debe pertenecer al negocio del registro."})
 
 
@@ -199,7 +199,7 @@ class AnulacionVenta(HistoricoInmutable):
 
     def clean(self):
         super().clean()
-        validar_miembro(self.usuario_id, self.negocio_id, "usuario")
+        validar_miembro(self.usuario_id, self.negocio_id, "usuario", historico=not self._state.adding)
         venta = Venta.objects.filter(pk=self.venta_id).values("negocio_id", "estado").first()
         if venta and venta["negocio_id"] != self.negocio_id:
             raise ValidationError({"venta": "La venta debe pertenecer al mismo negocio."})

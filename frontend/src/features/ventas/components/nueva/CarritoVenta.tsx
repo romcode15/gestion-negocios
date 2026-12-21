@@ -27,7 +27,7 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
   const calculo = calcular(lineas)
 
   return (
-    <div className="nv-cart-card">
+    <section className="nv-cart-card" aria-label="Carrito de venta">
       <div className="nv-cart-header">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
@@ -63,8 +63,9 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
             </div>
           )}
 
-          <div style={{ overflowX: 'auto' }}>
-            <table className="nv-cart-table" aria-label="Líneas del carrito">
+          <div style={{ overflowX: 'auto' }} role="region" aria-label="Líneas del carrito" tabIndex={0}>
+            <table className="nv-cart-table">
+              <caption className="sr-only">Líneas del carrito</caption>
               <thead>
                 <tr>
                   <th>Producto</th>
@@ -99,11 +100,11 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
             {confirmandoVaciar ? (
               <div className="nv-confirm-clear">
                 <span>¿Vaciar {lineas.length} producto{lineas.length !== 1 ? 's' : ''}?</span>
-                <Button type="button" variant="danger" size="sm"
+                <Button type="button" variant="danger" size="sm" disabled={busy}
                   onClick={() => { onVaciar(); setConfirmandoVaciar(false) }}>
                   Sí, vaciar
                 </Button>
-                <Button type="button" variant="secondary" size="sm"
+                <Button type="button" variant="secondary" size="sm" disabled={busy}
                   onClick={() => setConfirmandoVaciar(false)}>
                   Cancelar
                 </Button>
@@ -112,6 +113,7 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
               <button
                 type="button"
                 className="nv-clear-btn"
+                aria-label="Vaciar carrito"
                 disabled={busy}
                 onClick={() => setConfirmandoVaciar(true)}
               >
@@ -124,6 +126,6 @@ export function CarritoVenta({ draft, onCambiarCantidad, onQuitar, onVaciar, bus
           </div>
         </>
       )}
-    </div>
+    </section>
   )
 }

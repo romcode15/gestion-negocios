@@ -1,5 +1,11 @@
 # Estructura de desarrollo del frontend
 
+La ampliación #169 agrega `features/sucursales/{api.ts,types.ts}`, el modal en
+`components/CrearSucursalModal.tsx` y la página en `pages/index.tsx`. Reutiliza
+el cliente HTTP, `FormModal`, `PaginatedTable`, el contexto de sesión y los avisos
+globales. Su recorrido real está en `tests/verificar-sucursales-http.mjs`;
+preparación y contrato: [guía de sucursales](../backend/SUCURSALES.md).
+
 ## Base HTTP de fase 4 (#132)
 
 La ejecución usa `src/api/client.ts` → `src/api/http.ts` → Django, sin selector

@@ -36,6 +36,7 @@ class DocumentacionTests(SimpleTestCase):
         self.assertEqual(set(paths), {
             "/api/v1/auth/csrf/", "/api/v1/auth/login/", "/api/v1/auth/me/", "/api/v1/auth/logout/",
             "/api/v1/plataforma/usuarios/", "/api/v1/plataforma/negocios/",
+            "/api/v1/negocios/{negocio_id}/sucursales/",
             "/api/v1/negocios/{negocio_id}/membresias/",
             "/api/v1/negocios/{negocio_id}/membresias/{membresia_id}/",
             "/api/v1/negocios/{negocio_id}/permisos/",
@@ -87,6 +88,12 @@ class DocumentacionTests(SimpleTestCase):
         self.assertEqual(set(components["Usuario"]["properties"]), {"id", "username", "is_active"})
         negocio = components["CrearNegocioRequest"]["properties"]
         self.assertEqual(set(negocio), {"nombre", "tipo", "administrador_id"})
+        sucursal = components["CrearSucursalRequest"]["properties"]
+        self.assertEqual(set(sucursal), {"nombre", "direccion", "username", "crear_cuenta", "password", "clave_operacion"})
+        self.assertTrue(sucursal["password"]["writeOnly"])
+        self.assertEqual(sucursal["clave_operacion"]["format"], "uuid")
+        self.assertEqual(set(components["Sucursal"]["properties"]), {"id", "nombre", "tipo", "activo", "direccion", "matriz_id"})
+        self.assertTrue({"matriz_id", "matriz_nombre", "acceso_heredado"}.issubset(components["NegocioSesion"]["properties"]))
         alta = paths["/api/v1/negocios/{negocio_id}/membresias/"]["post"]
         self.assertEqual(alta["requestBody"]["content"]["application/json"]["schema"]["$ref"],
                          "#/components/schemas/CrearMembresiaRequest")

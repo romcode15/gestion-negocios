@@ -4,9 +4,9 @@ import { createServer } from './helpers/vite.mjs'
 import React, { act } from 'react'
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost:5173/' })
 const originals = new Map()
-for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'Event', 'MouseEvent', 'PopStateEvent', 'sessionStorage']) {
+for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'Node', 'Event', 'KeyboardEvent', 'MouseEvent', 'PopStateEvent', 'sessionStorage', 'MutationObserver', 'getComputedStyle']) {
   originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
-  Object.defineProperty(globalThis, name, { configurable: true, value: dom.window[name] })
+  Object.defineProperty(globalThis, name, { configurable: true, value: name === 'getComputedStyle' ? dom.window.getComputedStyle.bind(dom.window) : dom.window[name] })
 }
 originals.set('requestAnimationFrame', Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame'))
 Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: (fn) => setTimeout(fn, 0) })
@@ -96,7 +96,8 @@ try {
   assert.equal(document.querySelector('[role="dialog"]'), null)
   await click(button('Crear negocio'))
   const negocioForm = () => document.querySelector('[role="dialog"] form')
-  assert.equal(field(negocioForm(), 'administrador_id').options.length, 7)
+  assert.equal(field(negocioForm(), 'administrador_id').options.length, 8)
+  assert.ok([...field(negocioForm(), 'administrador_id').options].find((opcion) => opcion.textContent.includes('(inactiva)'))?.disabled)
   assert.ok(field(negocioForm(), 'administrador_id').querySelector('option[value="5"]'))
   assert.equal(negocioForm().querySelector('[aria-label="Paginación de cuentas"]'), null)
   const createdAdminId = field(negocioForm(), 'administrador_id').value
@@ -108,6 +109,7 @@ try {
   await change(negocioForm(), 'tipo', 'tienda')
   await submit(negocioForm(), true)
   assert.equal((await negocios.listarNegocios()).count, 3)
+  console.log('OK plataforma DOM: cuenta nueva, selección de administrador y negocio, sin doble envío.')
   assert.equal(document.querySelector('[role="dialog"]'), null)
   // El listado pagina de forma independiente.
   await click(document.querySelector('[aria-label="Paginación de negocios registrados"] button:last-child'))
@@ -168,6 +170,7 @@ try {
   await change(memberForm(), 'rol_id', '4')
   await submit(memberForm(), true)
   assert.equal((await members.listarMembresias(1)).count, 4)
+  console.log('OK miembros DOM: cuentas existentes/nuevas y rol autorizado desde el modal.')
   assert.equal(document.querySelector('[role="dialog"]'), null)
   // Al cambiar el rol propio se consulta me y desaparecen acciones ya no autorizadas.
   await click(button('Cambiar rol de admin_tienda'))
@@ -181,6 +184,7 @@ try {
   assert.doesNotMatch(document.body.textContent, /Incorporar miembro/)
   assert.doesNotMatch(document.body.textContent, /Guardar rol/)
   assert.ok(!(await auth.obtenerSesion()).negocios[0].permisos.includes('asignar_rol'))
+  console.log('OK rol propio DOM: último administrador protegido y sesión actualizada tras delegar.')
   await click(button('Cerrar sesión'))
   await login('compartido')
   let catalogRequests = 0
@@ -213,6 +217,7 @@ try {
   assert.match(document.querySelector('.toast-warning').textContent, /Tu sesión terminó/)
   assert.equal(document.querySelector('.login-card .error'), null)
   await click(document.querySelector('[aria-label="Cerrar notificación"]'))
+  await until(() => document.querySelector('.toast') === null, 'animación de cierre de la notificación')
   assert.equal(document.querySelector('.toast'), null)
 
   // Regresiones de permisos mínimos: se preparan los datos por la API, luego

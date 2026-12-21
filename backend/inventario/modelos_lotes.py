@@ -143,8 +143,8 @@ class TransicionLotes(RegistroLoteInmutable):
 
     def clean(self):
         super().clean()
-        from accesos.models import Membresia
-        if self.usuario_id and not Membresia.objects.filter(usuario_id=self.usuario_id, negocio_id=self.negocio_id).exists():
+        from accesos.relaciones import pertenece_al_local
+        if self.usuario_id and not pertenece_al_local(self.usuario_id, self.negocio_id, historico=not self._state.adding):
             raise ValidationError({"usuario": "La cuenta debe pertenecer al negocio."})
 
 

@@ -148,7 +148,7 @@ try {
 
   // 2. Selección entre páginas sin perder el carrito; duplicado en una sola línea.
   assert.equal(carrito(), '0')
-  const nombre1 = items()[0].querySelector('strong').textContent
+  const nombre1 = items()[0].querySelector('.nv-product-name').textContent
   await click(boton('Añadir ' + nombre1 + ' al carrito'))
   assert.equal(agregadas.length, 1, 'Añadir llama a onAgregar.')
   assert.equal(carrito(), '1')
@@ -157,7 +157,7 @@ try {
   assert.equal(params(consultas(1).at(-1)).get('search'), 'dom-', 'Paginar conserva la búsqueda.')
   assert.equal(items().length, 1)
   assert.equal(carrito(), '1', 'Cambiar de página no pierde el carrito.')
-  const nombre2 = items()[0].querySelector('strong').textContent
+  const nombre2 = items()[0].querySelector('.nv-product-name').textContent
   await click(boton('Añadir ' + nombre2 + ' al carrito'))
   assert.equal(carrito(), '2')
   await click(boton('Añadir ' + nombre2 + ' al carrito'))
@@ -180,7 +180,7 @@ try {
 
   // 4. Vacío, error y reintento.
   await buscar('no-existe-xyz')
-  assert.match(document.body.textContent, /No hay productos para vender con esta búsqueda/)
+  assert.match(document.body.textContent, /Ningún producto coincide/)
   assert.equal(boton('Siguiente', false), null)
   manipulador = () => { throw new ApiException('network_error', 'Error de red simulado.', {}, 0) }
   await buscar('dom-')
@@ -212,7 +212,7 @@ try {
   // 6. Cambio de negocio con el selector activo: se limpian opciones y carrito.
   let store = await preparar({ otroNegocio: 2 })
   await buscar('dom-')
-  await click(boton('Añadir ' + items()[0].querySelector('strong').textContent + ' al carrito'))
+  await click(boton('Añadir ' + items()[0].querySelector('.nv-product-name').textContent + ' al carrito'))
   assert.equal(carrito(), '1')
   await act(async () => store.cambiarNegocio(2))
   await flush(20, 4)
@@ -231,16 +231,16 @@ try {
   await buscar('dom-')
   const productoAviso = items()[0]
   await click(productoAviso.querySelector('button'))
-  assert.match(productoAviso.textContent, /Ya está en el carrito/)
+  assert.ok(productoAviso.querySelector('[aria-label="Ya en carrito"]'))
   const productoId = controlDraft.draft.lineas[0].producto.id
   await act(async () => controlDraft.quitar(productoId)); await flush()
-  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  assert.ok(!productoAviso.querySelector('[aria-label="Ya en carrito"]'))
   await click(productoAviso.querySelector('button'))
   await act(async () => controlDraft.vaciar()); await flush()
-  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  assert.ok(!productoAviso.querySelector('[aria-label="Ya en carrito"]'))
   await click(productoAviso.querySelector('button'))
   await act(async () => { controlDraft.iniciarEnvio(); controlDraft.terminarEnvio(true) }); await flush()
-  assert.ok(!productoAviso.textContent.includes('Ya está en el carrito'))
+  assert.ok(!productoAviso.querySelector('[aria-label="Ya en carrito"]'))
   console.log('OK revisión: quitar, vaciar y confirmar limpian el aviso del selector.')
 
   // 7. Sin permiso: ni se muestra el selector ni se consulta.

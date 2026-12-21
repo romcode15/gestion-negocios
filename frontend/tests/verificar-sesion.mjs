@@ -143,6 +143,26 @@ try {
   assert.match(html, /Sin negocios disponibles/)
   assert.match(html, /href="\/plataforma"/)
   assert.doesNotMatch(html, /href="\/negocio\/roles"/)
+  // Refrescar accesos tras crear un local conserva la selección y no permite
+  // que una respuesta anterior a logout restaure una sesión ya terminada.
+  let refrescar = async () => session
+  const refrescada = crearSessionStore({ obtenerSesion: () => refrescar(), iniciarSesion: async () => session, cerrarSesion: async () => {} })
+  await refrescada.login({ username: 'fixture', password: 'fixture' })
+  const seleccion = refrescada.getSnapshot().negocioId
+  const ampliada = structuredClone(session)
+  ampliada.negocios.push({ id: 987, nombre: 'Nueva sucursal', rol_id: 321, permisos: ['listar_productos'], matriz_id: seleccion })
+  refrescar = async () => ampliada
+  assert.equal(await refrescada.actualizarSesion(), true)
+  assert.equal(refrescada.getSnapshot().negocioId, seleccion)
+  assert.ok(refrescada.getSnapshot().sesion.negocios.some((n) => n.id === 987))
+  let entregar
+  refrescar = () => new Promise((resolve) => { entregar = resolve })
+  const pendiente = refrescada.actualizarSesion()
+  refrescada.expirar()
+  entregar(ampliada)
+  assert.equal(await pendiente, false)
+  assert.equal(refrescada.getSnapshot().status, 'anonymous')
+  assert.equal(refrescada.getSnapshot().sesion, null)
   mock.reiniciarMocks()
   console.log('OK sesión: login, restauración, recarga simulada, expiración global, logout, fallos de red/CSRF y cero/uno/varios negocios.')
   console.log('OK contexto: selección autorizada, cancelación y descarte de éxitos/errores tardíos incluso si el transporte ignora AbortSignal.')

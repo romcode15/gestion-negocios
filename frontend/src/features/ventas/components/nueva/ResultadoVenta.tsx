@@ -11,7 +11,7 @@ export function ResultadoVenta({ venta, onNuevaVenta }: ResultadoVentaProps) {
   const anulada = venta.estado === 'anulada'
 
   return (
-    <div className="nv-result-card">
+    <section className="nv-result-card" aria-label="Resultado de la venta">
       <div className="nv-result-banner">
         <div className="nv-result-icon">
           {anulada ? (
@@ -26,7 +26,7 @@ export function ResultadoVenta({ venta, onNuevaVenta }: ResultadoVentaProps) {
           )}
         </div>
         <h2 className="nv-result-title" role="status">
-          {anulada ? 'Venta ya estaba anulada' : '¡Venta registrada!'}
+          {anulada ? 'Venta ya anulada' : 'Venta confirmada'}
         </h2>
         <p className="nv-result-sub">
           {anulada
@@ -70,6 +70,6 @@ export function ResultadoVenta({ venta, onNuevaVenta }: ResultadoVentaProps) {
           Imprimir
         </Button>
       </div>
-    </div>
+    </section>
   )
 }

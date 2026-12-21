@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </AppLink>
 
         <div className="context-selector sidebar-context">
-          <label htmlFor="negocio-activo">NEGOCIO ACTIVO</label>
+          <label htmlFor="negocio-activo">LOCAL ACTIVO</label>
           <select
             id="negocio-activo"
             disabled={pending || sesion.negocios.length === 0}
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onChange={(e) => store.cambiarNegocio(Number(e.target.value))}
           >
             {sesion.negocios.length === 0 && <option value="">Sin negocios disponibles</option>}
-            {sesion.negocios.map((n) => <option key={n.id} value={n.id}>{n.nombre}</option>)}
+            {sesion.negocios.map((n) => <option key={n.id} value={n.id}>{n.matriz_id ? (n.matriz_nombre + ' · ' + n.nombre) : n.nombre + (n.matriz_id === null ? ' · Principal' : '')}</option>)}
           </select>
         </div>
 
@@ -128,10 +128,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <Button
             className="logout-button"
-            aria-label={pending ? 'Cerrando sesión' : 'Cerrar sesión'}
+            aria-label="Cerrar sesión"
             title="Cerrar sesión"
-            pending={pending}
-            pendingLabel={<AssetIcon name="logout" />}
+            disabled={pending}
             onClick={() => void store.logout()}
           >
             <AssetIcon name="logout" />
@@ -149,6 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <strong>
               {current?.ambito === 'plataforma' ? 'Plataforma' : business?.nombre ?? 'Sin negocio'}
             </strong>
+            {current?.ambito !== 'plataforma' && business?.matriz_nombre && <small>Sucursal de {business.matriz_nombre}</small>}
             {current?.ambito !== 'plataforma' && business && (
               <small style={{ background: 'var(--border)', borderRadius: '4px', padding: '1px 6px' }}>ID {business.id}</small>
             )}

@@ -2,6 +2,10 @@
 
 API con Django REST Framework, PostgreSQL y sesiones de Django. Para instalar Python, preparar PostgreSQL y configurar .env, seguir el [README principal](../README.md).
 
+La [guía de sucursales](SUCURSALES.md) explica el alta desde el negocio, el nuevo
+Administrador de sucursal y el acceso heredado del administrador general.
+Después de actualizar, ejecutar `manage.py migrate` antes de usar la pantalla.
+
 ## Actualizar el entorno
 
 Swagger está configurado y versionado dentro del proyecto. No se instala globalmente en Windows. Cada integrante necesita instalar las dependencias en su propio entorno virtual, como el resto de Django; no debe repetir la configuración de Swagger.

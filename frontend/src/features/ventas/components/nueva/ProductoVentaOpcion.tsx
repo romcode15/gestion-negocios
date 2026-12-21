@@ -49,7 +49,7 @@ export function ProductoVentaOpcion({ producto, enCarrito, busy, onAgregar, codi
         <span className={`nv-product-stock${sinStock ? ' low' : ''}`}>
           {producto.control_lotes
             ? sinStock ? 'Sin disp.' : `${producto.disponible} disp.`
-            : sinStock ? 'Sin exist.' : `${producto.disponible}`}
+            : sinStock ? 'Sin existencias (0)' : `${producto.disponible}`}
         </span>
       </div>
 

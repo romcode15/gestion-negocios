@@ -138,7 +138,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
     : []
 
   return (
-    <div className="nv-confirm-card">
+    <section className="nv-confirm-card" aria-label="Confirmación de venta">
       <div className="nv-confirm-header">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" />
@@ -151,7 +151,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--surface-raised)', borderRadius: '8px', border: '1.5px solid var(--border)' }}>
           <div>
             <div style={{ fontSize: '.68rem', color: 'var(--muted)', fontWeight: 600 }}>PRODUCTOS</div>
-            <div style={{ fontSize: '.95rem', fontWeight: 800, color: 'var(--text)' }}>{draft.lineas.length}</div>
+            <div aria-label="Número de productos" style={{ fontSize: '.95rem', fontWeight: 800, color: 'var(--text)' }}>{draft.lineas.length}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: '.68rem', color: 'var(--muted)', fontWeight: 600 }}>TOTAL ESTIMADO</div>
@@ -168,6 +168,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
           </label>
           <textarea
             id="nv-observaciones"
+            name="observaciones"
             className="nv-obs-textarea"
             value={draft.observaciones}
             maxLength={500}
@@ -182,7 +183,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
         {error && <ApiFeedback error={error} />}
 
         {erroresFila.length > 0 && (
-          <div style={{ padding: '10px 12px', background: 'var(--danger-bg)', border: '1.5px solid color-mix(in srgb, var(--danger) 30%, transparent)', borderRadius: '8px', fontSize: '.74rem', color: 'var(--danger)' }}>
+          <div role="alert" aria-label="Errores por producto" style={{ padding: '10px 12px', background: 'var(--danger-bg)', border: '1.5px solid color-mix(in srgb, var(--danger) 30%, transparent)', borderRadius: '8px', fontSize: '.74rem', color: 'var(--danger)' }}>
             <div style={{ fontWeight: 700, marginBottom: '5px' }}>Errores por producto:</div>
             <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '3px' }}>
               {erroresFila.map(({ linea, errores }) => (
@@ -203,7 +204,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
 
         {/* Conflicto de precio */}
         {conflicto && (
-          <div className="nv-conflict-box">
+          <div className="nv-conflict-box" role="alert" aria-label="Precio cambiado">
             <div className="nv-conflict-title">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
@@ -234,7 +235,7 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
                       <Button type="button" variant="secondary" size="sm" disabled={busy}
                         style={{ marginLeft: '8px' }}
                         onClick={() => aceptarPrecio(actual)}>
-                        Aceptar
+                        Aceptar estado actual
                       </Button>
                     </li>
                   )
@@ -274,6 +275,6 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
           </p>
         )}
       </div>
-    </div>
+    </section>
   )
 }

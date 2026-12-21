@@ -2,7 +2,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from rest_framework.exceptions import ValidationError
 
-from accesos.catalogo import ADMINISTRADOR_NEGOCIO
+from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL
 from accesos.models import Membresia, Rol
 from negocios.models import Negocio
 
@@ -26,15 +26,16 @@ def validar_cambio_rol(contexto, membresia, nuevo_rol):
     if rol is None:
         raise ValidationError({"rol_id": ["Selecciona un rol del negocio activo."]})
     validar_asignacion_rol(contexto, rol)
+    nombre_admin = ADMINISTRADOR_SUCURSAL if contexto.negocio.matriz_id else ADMINISTRADOR_NEGOCIO
     es_admin_actual = (
         actual.activo and actual.usuario.is_active and actual.rol.predefinido
-        and actual.rol.nombre == ADMINISTRADOR_NEGOCIO
+        and actual.rol.nombre == nombre_admin
     )
-    conserva_admin = rol.predefinido and rol.nombre == ADMINISTRADOR_NEGOCIO
+    conserva_admin = rol.predefinido and rol.nombre == nombre_admin
     if es_admin_actual and not conserva_admin:
         otros = Membresia.objects.filter(
             negocio_id=contexto.negocio.pk, activo=True, usuario__is_active=True,
-            rol__predefinido=True, rol__nombre=ADMINISTRADOR_NEGOCIO,
+            rol__predefinido=True, rol__nombre=nombre_admin,
         ).exclude(pk=actual.pk)
         if not otros.exists():
             raise ValidationError({"rol_id": ["El negocio debe conservar un administrador activo."]})

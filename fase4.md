@@ -1,5 +1,11 @@
 # Fase 4 · Aplicación funcional con catálogo configurable y API real
 
+La [ampliación de sucursales #169](backend/SUCURSALES.md) complementa los issues
+originales de esta fase: locales independientes ligados a su principal,
+Administrador de sucursal y acceso heredado del administrador general.
+Conserva los contratos operativos previos y agrega su propia ruta, permisos y
+metadatos de sesión; no incorpora catálogo compartido ni transferencias.
+
 ## Objetivo y alcance
 
 Terminar los flujos funcionales de administración, catálogo, inventario y ventas con React → Django → PostgreSQL. El formulario básico de producto sigue siendo sencillo; cada negocio habilita capacidades adicionales desde Configuración. No se elige un perfil de farmacia, tienda o ferretería ni se crean módulos diferentes para cada tipo de negocio.

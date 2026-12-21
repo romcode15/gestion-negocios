@@ -14,7 +14,7 @@ export async function verificarCierreFase4(ctx) {
   const dialog = () => q('[role="dialog"]')
   const texto = (s) => document.body.textContent.includes(s)
   const click = async (button) => { assert.ok(button, document.body.textContent.slice(-2500)); await act(async () => button.click()) }
-  const boton = (text, parent = document) => [...parent.querySelectorAll('button')].find((b) => b.textContent.trim() === text || b.getAttribute('aria-label') === text)
+  const boton = (text, parent = document) => [...parent.querySelectorAll('button')].find((b) => b.textContent.trim() === text || b.getAttribute('aria-label') === text || b.getAttribute('aria-label')?.startsWith(text + ' '))
   const cerrar = async () => { await click(q('.modal-close', dialog())); await until(() => !dialog(), 'cerrar modal') }
   const doble = async (form) => { assert.ok(form); await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) }) }
   const all = async (list) => { const out = []; for (let page = 1; ; page++) { const p = await inAct(() => list({ page })); out.push(...p.results); if (!p.next) return out } }
@@ -89,8 +89,8 @@ export async function verificarCierreFase4(ctx) {
   await submit(q('form', dialog()), () => !q('form', dialog()), 'presentación persistida')
   const caja = (await inAct(() => productos.listarPresentaciones(principal.id, trazado.id))).results[0]
   await cerrar()
-  await until(() => boton('Ficha de Producto trazado cierre'), 'ficha disponible tras cerrar presentaciones')
-  await click(boton('Ficha de Producto trazado cierre'))
+  await until(() => boton('Ver ficha de Producto trazado cierre'), 'ficha disponible tras cerrar presentaciones')
+  await click(boton('Ver ficha de Producto trazado cierre'))
   await until(() => q('form[aria-label="Subir archivo privado"]', dialog()), 'ficha con archivos')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQCVgAAAGAAQUSaopEAAAAAElFTkSuQmCC', 'base64')
   Object.defineProperty(q('[name="archivo"]', dialog()), 'files', { configurable: true, value: [new File([png], 'cierre135.png', { type: 'image/png' })] })
@@ -183,7 +183,7 @@ export async function verificarCierreFase4(ctx) {
     async function confirmar() {
       await click(boton('Confirmar venta'))
       await until(() => q('[aria-label="Resultado de la venta"]'), 'venta canónica')
-      return Number(q('[aria-label="Resultado de la venta"] dd').textContent)
+      return Number(q('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))
     }
     await login('cierre_f4_vendedor')
     start = requests.length
@@ -202,7 +202,7 @@ export async function verificarCierreFase4(ctx) {
     await click(boton('Confirmar venta')); await until(() => boton('Reintentar envío'), 'venta incierta')
     const perdida = requests.filter((r) => r.method === 'POST' && /\/ventas\/$/.test(r.path)).at(-1)
     await click(boton('Reintentar envío')); await until(() => q('[aria-label="Resultado de la venta"]'), 'replay de venta trazada')
-    const ventaTrazadaId = Number(q('[aria-label="Resultado de la venta"] dd').textContent)
+    const ventaTrazadaId = Number(q('[aria-label="Resultado de la venta"] dd').textContent.replace(/^#/, ''))
     assert.deepEqual(requests.filter((r) => r.method === 'POST' && /\/ventas\/$/.test(r.path)).at(-1).payload, perdida.payload)
     await logout(); await login('cierre_f4_admin')
     const ventaTrazada = await inAct(() => ventas.obtenerVenta(principal.id, ventaTrazadaId))
@@ -272,9 +272,9 @@ export async function verificarCierreFase4(ctx) {
     assert.equal((await inAct(() => ventas.listarVentas(principal.id))).count, 2)
     await recargar(); await change(document, 'negocio-activo', String(principal.id))
     console.log('OK cierre F4 recarga: sesión restaurada desde Django.')
-    await filtrar('/negocio/productos', trazado.sku, () => boton('Ficha de ' + trazado.nombre))
+    await filtrar('/negocio/productos', trazado.sku, () => boton('Ver ficha de ' + trazado.nombre))
     const tardia = holdNext((r) => r.method === 'GET' && r.path.endsWith('/productos/' + trazado.id + '/'))
-    await click(boton('Ficha de ' + trazado.nombre))
+    await click(boton('Ver ficha de ' + trazado.nombre))
     let recibida = false
     void tardia.received.then(() => { recibida = true })
     await until(() => recibida, 'respuesta real de ficha retenida')

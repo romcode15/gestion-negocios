@@ -13,6 +13,10 @@ PERMISOS_NEGOCIO = (
     "consultar_configuracion_productos", "editar_configuracion_productos",
     "listar_marcas", "crear_marca", "editar_marca",
     "listar_fabricantes", "crear_fabricante", "editar_fabricante", "transicionar_lotes",
+    "listar_sucursales", "crear_sucursal",
 )
 SUPERADMINISTRADOR = "Superadministrador"
 ADMINISTRADOR_NEGOCIO = "Administrador de negocio"
+ADMINISTRADOR_SUCURSAL = "Administrador de sucursal"
+PERMISOS_GESTION_SUCURSALES = frozenset({"listar_sucursales", "crear_sucursal"})
+PERMISOS_SUCURSAL = tuple(c for c in PERMISOS_NEGOCIO if c not in PERMISOS_GESTION_SUCURSALES)

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from accesos.catalogo import PERMISOS_NEGOCIO, PERMISOS_PLATAFORMA
+from accesos.catalogo import PERMISOS_NEGOCIO, PERMISOS_PLATAFORMA, PERMISOS_SUCURSAL
 from accesos.models import Membresia, Permiso, Rol, RolPermiso
 from accesos.services import asignar_superadministrador, preparar_catalogo
 from api.common.access import permisos_delegables, resolver_contexto_negocio
@@ -78,10 +78,10 @@ class ConsultasRolesTests(TestCase):
     def test_admin_recibe_exactamente_los_permisos_de_negocio_paginados(self):
         self.login(self.tienda.administrador)
         primera, permisos = self.todas_las_paginas(permisos_url(self.tienda.negocio.pk))
-        self.assertEqual(primera["count"], len(PERMISOS_NEGOCIO))
+        self.assertEqual(primera["count"], len(PERMISOS_SUCURSAL))
         self.assertEqual(len(primera["results"]), 2)
         self.assertTrue(all(set(p) == CAMPOS_PERMISO for p in permisos))
-        self.assertEqual({p["codigo"] for p in permisos}, set(PERMISOS_NEGOCIO))
+        self.assertEqual({p["codigo"] for p in permisos}, set(PERMISOS_SUCURSAL))
         self.assertTrue(all(p["ambito"] == Permiso.Ambito.NEGOCIO for p in permisos))
         self.assertFalse({p["codigo"] for p in permisos} & set(PERMISOS_PLATAFORMA))
         self.assertEqual([p["id"] for p in permisos], sorted(p["id"] for p in permisos))
@@ -130,7 +130,7 @@ class ConsultasRolesTests(TestCase):
         response = self.client.get(roles_url(self.tienda.negocio.pk) + "?page=2")
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.data["next"])
-        ultima_pagina = (len(PERMISOS_NEGOCIO) + 1) // 2
+        ultima_pagina = (len(PERMISOS_SUCURSAL) + 1) // 2
         self.assert_error(
             self.client.get(permisos_url(self.tienda.negocio.pk) + f"?page={ultima_pagina + 1}"), 404, "not_found",
         )
