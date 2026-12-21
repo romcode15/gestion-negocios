@@ -3,7 +3,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from .catalogo import (
-    ADMINISTRADOR_NEGOCIO, PERMISOS_NEGOCIO, PERMISOS_PLATAFORMA, SUPERADMINISTRADOR,
+    ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_NEGOCIO,
+    PERMISOS_SUCURSAL, PERMISOS_PLATAFORMA, SUPERADMINISTRADOR,
 )
 from .models import Permiso, Rol, RolPermiso, UsuarioRolGlobal
 
@@ -44,8 +45,9 @@ def preparar_administrador_negocio(negocio):
         raise ValidationError({"negocio": "El negocio debe estar guardado."})
     from catalogo.configuracion import preparar_configuracion
     preparar_configuracion(negocio)
-    permisos = _preparar_permisos(PERMISOS_NEGOCIO, Permiso.Ambito.NEGOCIO)
-    return _preparar_rol(ADMINISTRADOR_NEGOCIO, negocio, permisos)
+    sucursal = negocio.matriz_id is not None
+    permisos = _preparar_permisos(PERMISOS_SUCURSAL if sucursal else PERMISOS_NEGOCIO, Permiso.Ambito.NEGOCIO)
+    return _preparar_rol(ADMINISTRADOR_SUCURSAL if sucursal else ADMINISTRADOR_NEGOCIO, negocio, permisos)
 
 
 @transaction.atomic

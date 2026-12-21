@@ -11,7 +11,9 @@ import { NuevaVentaPage, VentasPage } from '../../features/ventas/pages'
 import { ConfiguracionPage } from '../../features/configuracion/pages'
 import { MarcasPage } from '../../features/marcas/pages'
 import { FabricantesPage } from '../../features/fabricantes/pages'
+import { SucursalesPage } from '../../features/sucursales/pages'
 export const modules: EntradaModulo[] = [
+  { id: 'sucursales', label: 'Sucursales', path: '/negocio/sucursales', Page: SucursalesPage, ambito: 'negocio', permiso: 'listar_sucursales' },
   { id: 'marcas', label: 'Marcas', path: '/negocio/marcas', Page: MarcasPage, ambito: 'negocio', permiso: 'listar_marcas', permisosAlternativos: ['listar_marcas', 'crear_marca', 'editar_marca'] },
   { id: 'fabricantes', label: 'Fabricantes', path: '/negocio/fabricantes', Page: FabricantesPage, ambito: 'negocio', permiso: 'listar_fabricantes', permisosAlternativos: ['listar_fabricantes', 'crear_fabricante', 'editar_fabricante'] },
   { id: 'nueva-venta', label: 'Nueva venta', path: '/negocio/nueva-venta', Page: NuevaVentaPage, ambito: 'negocio', permiso: 'registrar_venta' },

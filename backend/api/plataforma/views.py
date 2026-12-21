@@ -37,7 +37,7 @@ class UsuariosView(ListCreateAPIView):
 class NegociosView(ListCreateAPIView):
     permission_classes = [TienePermisoGlobal]
     permisos_por_metodo = {"GET": "listar_negocios", "POST": "crear_negocio"}
-    queryset = Negocio.objects.all()
+    queryset = Negocio.objects.filter(matriz__isnull=True)
 
     def get_serializer_class(self):
         return CrearNegocioSerializer if self.request.method == "POST" else NegocioSerializer

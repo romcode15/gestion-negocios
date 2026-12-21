@@ -17,6 +17,9 @@ class NegocioSesionSerializer(serializers.Serializer):
     nombre = serializers.CharField()
     rol_id = serializers.IntegerField()
     permisos = serializers.ListField(child=serializers.CharField())
+    matriz_id = serializers.IntegerField(allow_null=True)
+    matriz_nombre = serializers.CharField(allow_null=True)
+    acceso_heredado = serializers.BooleanField()
 
 
 class SesionSerializer(serializers.Serializer):

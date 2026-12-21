@@ -277,8 +277,8 @@ class ArchivoProducto(ModeloDeNegocio):
         super().clean()
         relacion_del_negocio(self, Producto, "producto")
         conservar_identidad(self, "producto_id", "archivo", "nombre_original", "tipo", "mime", "tamano", "sha256", "usuario_id", "clave_operacion", "huella_solicitud")
-        from accesos.models import Membresia
-        if self.usuario_id and not Membresia.objects.filter(usuario_id=self.usuario_id, negocio_id=self.negocio_id).exists():
+        from accesos.relaciones import pertenece_al_local
+        if self.usuario_id and not pertenece_al_local(self.usuario_id, self.negocio_id, historico=not self._state.adding):
             raise ValidationError({"usuario": "La cuenta debe pertenecer al negocio."})
         if self.activo and type(self).objects.filter(producto_id=self.producto_id, tipo=self.tipo, activo=True).exclude(pk=self.pk).count() >= 5:
             raise ValidationError({"activo": "El producto admite cinco archivos activos de cada tipo."})

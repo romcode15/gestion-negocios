@@ -9,18 +9,19 @@ Las fases 1 y 2 cubren usuarios, negocios, roles, permisos, catálogo e inventar
 | Área | Responsabilidades |
 |---|---|
 | Administración de la plataforma | El **Superadministrador** gestiona los negocios y asigna al administrador inicial de cada uno. La plataforma contempla la creación de roles globales para delegar tareas administrativas. |
-| Administración del negocio | El **Administrador de negocio** incorpora usuarios, crea roles y asigna permisos dentro de su negocio. |
+| Administración del negocio | El **Administrador de negocio** administra la principal, crea sucursales y gestiona todos sus locales. |
+| Administración de sucursal | El **Administrador de sucursal** administra su local, sin crear sucursales ni acceder a otros locales sin autorización. |
 | Operación del negocio | Cada usuario utiliza las funciones habilitadas por su rol. Por ejemplo, un negocio puede crear un rol Cajero con permiso para registrar ventas. |
 
-Los roles predefinidos son **Superadministrador** y **Administrador de negocio**. Los demás roles se crean según las necesidades de cada ámbito. Las cuentas inician sesión con nombre de usuario y contraseña.
+Los roles predefinidos son **Superadministrador**, **Administrador de negocio** y **Administrador de sucursal**. Los demás roles se crean según las necesidades de cada ámbito. Las cuentas inician sesión con nombre de usuario y contraseña.
 
 ### Cómo funciona el tenant
 
-Cada negocio registrado representa un **tenant**. Todos los negocios comparten la misma base PostgreSQL y los datos operativos se identifican mediante `negocio_id`.
+Cada sede principal o sucursal mantiene un **tenant operativo** identificado por `negocio_id`. Todos comparten la base PostgreSQL y conservan datos independientes. Las sucursales se relacionan con su matriz mediante `matriz_id`; los negocios existentes conservan sus IDs y datos como principales. Flujo, permisos y actualización: [guía de sucursales](backend/SUCURSALES.md).
 
 Una persona puede usar la misma cuenta en varios negocios. Su **membresía** indica a qué negocio pertenece y qué rol tiene allí. Por ejemplo, puede ser administradora de una ferretería y cajera de una tienda.
 
-En cada operación del negocio, Django valida que el negocio esté activo, que el usuario tenga una membresía activa y que su rol conceda el permiso requerido. Las consultas y escrituras se limitan al negocio validado. Al guardar relaciones, el backend comprueba que los registros pertenezcan al mismo negocio.
+En cada operación, Django valida el estado del local, su matriz y la cuenta, además de la membresía local o el acceso heredado del administrador general. El rol debe conceder el permiso requerido. Las consultas, escrituras y relaciones se limitan al local validado.
 
 ## Herramientas y arquitectura
 
@@ -53,7 +54,7 @@ La **Fase 0** prepara el modelo base de usuario y las tablas que requiere Django
 | Entidad | Campos principales | Propósito |
 |---|---|---|
 | `usuario` | `id`, `username`, `password`, `is_active` | Cuenta con un nombre de usuario único. `password` almacena el hash generado por Django. |
-| `negocio` | `id`, `nombre`, `tipo`, `activo` | Representa una tienda, ferretería, farmacia, restaurante u otro negocio. |
+| `negocio` | `id`, `nombre`, `tipo`, `activo`, `matriz_id`, `direccion` | Sede principal cuando matriz_id es null; sucursal cuando referencia una principal. |
 | `rol` | `id`, `nombre`, `negocio_id`, `predefinido` | Tiene alcance global si `negocio_id` es nulo. Si tiene un valor, pertenece a ese negocio. |
 | `permiso` | `id`, `codigo`, `ambito` | Representa una acción del sistema. El código es único y el ámbito es `plataforma` o `negocio`. |
 | `rol_permiso` | `rol_id`, `permiso_id` | Relaciona cada rol con los permisos que concede. |

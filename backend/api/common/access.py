@@ -4,7 +4,8 @@ from django.db.models import F
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied, ValidationError
 
-from accesos.models import Membresia, Permiso, RolPermiso, UsuarioRolGlobal
+from accesos.models import Membresia, Permiso, Rol, RolPermiso, UsuarioRolGlobal
+from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_GESTION_SUCURSALES
 from negocios.models import Negocio
 
 
@@ -13,6 +14,7 @@ class ContextoNegocio:
     negocio: Negocio
     membresia: Membresia
     permisos: frozenset[str]
+    acceso_heredado: bool = False
 
 
 def exigir_usuario_activo(usuario):
@@ -36,6 +38,25 @@ def permisos_del_rol(rol_id):
 
 def resolver_contexto_negocio(usuario, negocio_id, permiso=None):
     exigir_usuario_activo(usuario)
+    negocio = Negocio.objects.select_related("matriz").filter(pk=negocio_id, activo=True).first()
+    if negocio is None or (negocio.matriz_id and not negocio.matriz.activo):
+        raise PermissionDenied()
+    # El acceso del administrador general se deriva en cada petición. Nunca se
+    # materializa como una membresía que sobreviva a su revocación en la matriz.
+    if negocio.matriz_id:
+        general = Membresia.objects.select_related("usuario", "rol").filter(
+            usuario=usuario, usuario__is_active=True, activo=True, negocio_id=negocio.matriz_id,
+            negocio__activo=True,
+            rol__negocio_id=negocio.matriz_id, rol__predefinido=True, rol__nombre=ADMINISTRADOR_NEGOCIO,
+        ).first()
+        if general is not None:
+            rol = Rol.objects.filter(negocio=negocio, predefinido=True, nombre=ADMINISTRADOR_SUCURSAL).first()
+            if rol is None:
+                raise PermissionDenied()
+            codigos = frozenset((permisos_del_rol(rol.pk) & permisos_del_rol(general.rol_id)) - PERMISOS_GESTION_SUCURSALES)
+            if permiso is not None and permiso not in codigos:
+                raise PermissionDenied()
+            return ContextoNegocio(negocio, general, codigos, True)
     membresia = Membresia.objects.select_related("negocio", "rol", "usuario").filter(
         usuario=usuario, usuario__is_active=True, negocio_id=negocio_id,
         negocio__activo=True, activo=True, rol__negocio_id=F("negocio_id"),
@@ -43,6 +64,8 @@ def resolver_contexto_negocio(usuario, negocio_id, permiso=None):
     if membresia is None:
         raise PermissionDenied()
     codigos = frozenset(permisos_del_rol(membresia.rol_id))
+    if negocio.matriz_id or not (membresia.rol.predefinido and membresia.rol.nombre == ADMINISTRADOR_NEGOCIO):
+        codigos -= PERMISOS_GESTION_SUCURSALES
     if permiso is not None and permiso not in codigos:
         raise PermissionDenied()
     return ContextoNegocio(membresia.negocio, membresia, codigos)
@@ -53,7 +76,9 @@ def obtener_recurso_negocio(contexto, queryset, **lookup):
 
 
 def permisos_delegables(contexto):
-    return Permiso.objects.filter(ambito=Permiso.Ambito.NEGOCIO, codigo__in=contexto.permisos).order_by("id")
+    return Permiso.objects.filter(ambito=Permiso.Ambito.NEGOCIO, codigo__in=contexto.permisos).exclude(
+        codigo__in=PERMISOS_GESTION_SUCURSALES,
+    ).order_by("id")
 
 
 def validar_permisos_delegables(contexto, permiso_ids):

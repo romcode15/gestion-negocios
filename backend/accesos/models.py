@@ -89,6 +89,12 @@ class RolPermiso(ModeloValidado):
         rol = Rol.objects.filter(pk=self.rol_id).first()
         permiso = Permiso.objects.filter(pk=self.permiso_id).first()
         if rol is not None and permiso is not None:
+            from .catalogo import ADMINISTRADOR_NEGOCIO, PERMISOS_GESTION_SUCURSALES
+            if permiso.codigo in PERMISOS_GESTION_SUCURSALES and not (
+                rol.predefinido and rol.nombre == ADMINISTRADOR_NEGOCIO
+                and rol.negocio_id is not None and rol.negocio.matriz_id is None
+            ):
+                raise ValidationError({"permiso": "La gestión de sucursales es exclusiva del administrador de la sede principal."})
             ambito = Permiso.Ambito.PLATAFORMA if rol.negocio_id is None else Permiso.Ambito.NEGOCIO
             if permiso.ambito != ambito:
                 raise ValidationError({"permiso": "El permiso no pertenece al ámbito del rol."})

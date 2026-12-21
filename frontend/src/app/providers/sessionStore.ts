@@ -27,9 +27,10 @@ export function crearSessionStore(api: AuthApi = auth) {
     const revision = invalidateContext()
     set({ status: 'anonymous', sesion: null, negocioId: null, revision, pending: false, error, logoutUnconfirmed })
   }
-  function accept(sesion: Sesion) {
+  function accept(sesion: Sesion, preferido: number | null = null) {
     const revision = invalidateContext()
-    set({ status: 'authenticated', sesion, negocioId: sesion.negocios[0]?.id ?? null, revision, pending: false, error: null, logoutUnconfirmed: false })
+    const negocioId = sesion.negocios.find((n) => n.id === preferido)?.id ?? sesion.negocios[0]?.id ?? null
+    set({ status: 'authenticated', sesion, negocioId, revision, pending: false, error: null, logoutUnconfirmed: false })
   }
   return {
     getSnapshot: () => state,
@@ -58,6 +59,24 @@ export function crearSessionStore(api: AuthApi = auth) {
       } catch (error) {
         if (ticket === operation && !signal.aborted) set({ pending: false })
         throw error
+      }
+    },
+    async actualizarSesion(): Promise<boolean> {
+      if (state.pending || !state.sesion) return false
+      const preferido = state.negocioId
+      const { ticket, signal } = begin()
+      set({ pending: true, error: null })
+      try {
+        const sesion = await api.obtenerSesion({ signal })
+        if (ticket !== operation || signal.aborted) return false
+        accept(sesion, preferido)
+        return true
+      } catch (error) {
+        if (ticket !== operation || signal.aborted || isAbortError(error)) return false
+        const normalized = normalize(error)
+        if (normalized.code === 'not_authenticated') anonymous(normalized)
+        else set({ pending: false, error: normalized })
+        return false
       }
     },
     async logout() {
