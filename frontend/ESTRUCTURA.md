@@ -1,5 +1,16 @@
 # Estructura de desarrollo del frontend
 
+## Portada pública (landing)
+
+`features/landing/pages/LandingPage.tsx` y `features/landing/landing.css` forman
+la portada que ve cualquier visita sin sesión en `/` (y a la que se redirige
+desde cualquier otra ruta). `features/auth/pages/index.tsx` la monta con la
+tarjeta de acceso real (`LoginForm`, avisos de sesión) en la sección `#acceso`,
+así el inicio de sesión, la expiración y las pruebas existentes no cambian.
+Los botones «Iniciar sesión» desplazan a esa tarjeta y enfocan el usuario.
+Contenido estático: no consulta la API ni guarda datos; la vista previa de
+producto es ilustrativa. Usa las variables de tema claro/oscuro de `index.css`.
+
 La ampliación #169 agrega `features/sucursales/{api.ts,types.ts}`, el modal en
 `components/CrearSucursalModal.tsx` y la página en `pages/index.tsx`. Reutiliza
 el cliente HTTP, `FormModal`, `PaginatedTable`, el contexto de sesión y los avisos
