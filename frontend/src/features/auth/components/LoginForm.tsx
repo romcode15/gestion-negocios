@@ -42,7 +42,10 @@ export function LoginForm() {
       <div className="login-password"><TextField name="password" label="Contraseña" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} errors={errors.password} onChange={(e) => setPassword(e.target.value)} />
         <button className="login-password-toggle" type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}><AssetIcon name={showPassword ? 'hidePassword' : 'showPassword'} /></button>
       </div>
-      <Button type="submit" pending={pending} pendingLabel="Ingresando…" className="login-submit">Ingresar <span aria-hidden="true">→</span></Button>
+      <Button type="submit" pending={pending} pendingLabel="Ingresando…" className="login-submit">
+        Ingresar
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </Button>
     </fieldset>
   </form>
 }

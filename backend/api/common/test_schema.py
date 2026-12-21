@@ -34,7 +34,7 @@ class DocumentacionTests(SimpleTestCase):
         schema = response.data
         paths = schema["paths"]
         self.assertEqual(set(paths), {
-            "/api/v1/auth/csrf/", "/api/v1/auth/login/", "/api/v1/auth/me/", "/api/v1/auth/logout/",
+            "/api/v1/negocios/{negocio_id}/suscripcion/", "/api/v1/auth/csrf/", "/api/v1/auth/login/", "/api/v1/auth/me/", "/api/v1/auth/logout/",
             "/api/v1/plataforma/usuarios/", "/api/v1/plataforma/negocios/",
             "/api/v1/negocios/{negocio_id}/sucursales/",
             "/api/v1/negocios/{negocio_id}/membresias/",
@@ -244,7 +244,7 @@ class DocumentacionTests(SimpleTestCase):
                     op = path[metodo]
                     self.assertIn({"cookieAuth": []}, op["security"])
                     params = {p["name"] for p in op.get("parameters", []) if p["in"] == "query"}
-                    self.assertEqual(params, filtros)
+                    self.assertEqual(params, filtros | ({'page_size'} if paginada else set()))
                     status = "201" if metodo == "post" and not ruta else "200"
                     response = resolver(op["responses"][status]["content"]["application/json"]["schema"])
                     if paginada:

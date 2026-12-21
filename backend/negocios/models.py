@@ -43,3 +43,6 @@ class Negocio(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+from .planes import PlanMembresia, SolicitudPlan  # noqa: E402,F401

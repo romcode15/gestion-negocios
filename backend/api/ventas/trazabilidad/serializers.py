@@ -17,7 +17,7 @@ class FiltrosTrazabilidadSerializer(serializers.Serializer):
             return super().to_internal_value(data)
         errores = {}
         for clave in self.query_params.keys():
-            if clave != "page":
+            if clave not in {"page", "page_size"}:
                 errores[clave] = ["Parámetro no permitido."]
             elif len(self.query_params.getlist(clave)) > 1:
                 errores[clave] = ["Parámetro repetido."]

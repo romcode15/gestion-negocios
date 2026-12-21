@@ -97,8 +97,8 @@ export function MembresiasPage() {
 
   return <>
     <PageHeading
-      title="Membresías del negocio"
-      description="Administra las cuentas de tu equipo y asigna los roles de este negocio."
+      title="Equipo y accesos"
+      description="Administra las personas que trabajan en este negocio y lo que pueden hacer."
       actions={negocioId !== null && puedeCrear ? (
         <Button variant="primary" onClick={() => { setMensaje(''); setModalCrear(true) }}>
           Incorporar miembro

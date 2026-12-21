@@ -23,7 +23,8 @@ export function ProductoVentaOpcion({ producto, enCarrito, busy, onAgregar, codi
     <li className={`nv-product-card${enCarrito ? ' in-cart' : ''}`}>
       {enCarrito && (
         <span className="nv-product-badge in-cart-badge" aria-label="Ya en carrito">
-          ✓ En carrito
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 12 3 3 7-7"/></svg>
+          En carrito
         </span>
       )}
       {!enCarrito && sinStock && (

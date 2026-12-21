@@ -91,7 +91,7 @@ class FiltrosSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
 
     def to_internal_value(self, data):
-        permitidos = set(self.fields) | {"page"}
+        permitidos = set(self.fields) | {"page", "page_size"}
         errores = {}
         for clave in self.query_params.keys():
             if clave not in permitidos:

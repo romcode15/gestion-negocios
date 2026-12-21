@@ -197,8 +197,9 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
         )}
 
         {error && !conflicto && esIncierto(error) && (
-          <div style={{ fontSize: '.72rem', color: 'var(--muted)', padding: '8px 10px', background: 'var(--surface-raised)', borderRadius: '7px', border: '1.5px solid var(--border)' }}>
-            ℹ Si no sabes si la venta se registró, reintenta: se usa la misma clave y no se duplica.
+          <div style={{ fontSize: '.72rem', color: 'var(--muted)', padding: '8px 10px', background: 'var(--surface-raised)', borderRadius: '7px', border: '1.5px solid var(--border)', display: 'flex', alignItems: 'flex-start', gap: '7px' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: '1px' }}><circle cx="12" cy="12" r="10"/><path d="M12 7v1m0 3v6"/></svg>
+            Si no sabes si la venta se registró, reintenta: se usa la misma clave y no se duplica.
           </div>
         )}
 
@@ -231,7 +232,12 @@ export function ConfirmarVenta({ draft, busy, onCambiarObservaciones, onIniciarE
                   const precioActual = actual.presentaciones?.find((p) => p.id === linea?.presentacion?.id)?.precio_venta ?? actual.precio_venta
                   return (
                     <li key={actual.id}>
-                      <strong>{actual.nombre}</strong>: ${linea?.precio_unitario_esperado} → ${precioActual}
+                      <strong>{actual.nombre}</strong>:
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', margin: '0 4px' }}>
+                        ${linea?.precio_unitario_esperado}
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        <span className="sr-only">{' → '}</span>${precioActual}
+                      </span>
                       <Button type="button" variant="secondary" size="sm" disabled={busy}
                         style={{ marginLeft: '8px' }}
                         onClick={() => aceptarPrecio(actual)}>

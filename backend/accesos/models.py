@@ -89,8 +89,8 @@ class RolPermiso(ModeloValidado):
         rol = Rol.objects.filter(pk=self.rol_id).first()
         permiso = Permiso.objects.filter(pk=self.permiso_id).first()
         if rol is not None and permiso is not None:
-            from .catalogo import ADMINISTRADOR_NEGOCIO, PERMISOS_GESTION_SUCURSALES
-            if permiso.codigo in PERMISOS_GESTION_SUCURSALES and not (
+            from .catalogo import ADMINISTRADOR_NEGOCIO, PERMISOS_GESTION_NEGOCIO
+            if permiso.codigo in PERMISOS_GESTION_NEGOCIO and not (
                 rol.predefinido and rol.nombre == ADMINISTRADOR_NEGOCIO
                 and rol.negocio_id is not None and rol.negocio.matriz_id is None
             ):

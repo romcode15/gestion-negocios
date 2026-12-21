@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied, ValidationError
 
 from accesos.models import Membresia, Permiso, Rol, RolPermiso, UsuarioRolGlobal
-from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_GESTION_SUCURSALES
+from accesos.catalogo import ADMINISTRADOR_NEGOCIO, ADMINISTRADOR_SUCURSAL, PERMISOS_GESTION_NEGOCIO
 from negocios.models import Negocio
 
 
@@ -53,7 +53,7 @@ def resolver_contexto_negocio(usuario, negocio_id, permiso=None):
             rol = Rol.objects.filter(negocio=negocio, predefinido=True, nombre=ADMINISTRADOR_SUCURSAL).first()
             if rol is None:
                 raise PermissionDenied()
-            codigos = frozenset((permisos_del_rol(rol.pk) & permisos_del_rol(general.rol_id)) - PERMISOS_GESTION_SUCURSALES)
+            codigos = frozenset((permisos_del_rol(rol.pk) & permisos_del_rol(general.rol_id)) - PERMISOS_GESTION_NEGOCIO)
             if permiso is not None and permiso not in codigos:
                 raise PermissionDenied()
             return ContextoNegocio(negocio, general, codigos, True)
@@ -65,7 +65,7 @@ def resolver_contexto_negocio(usuario, negocio_id, permiso=None):
         raise PermissionDenied()
     codigos = frozenset(permisos_del_rol(membresia.rol_id))
     if negocio.matriz_id or not (membresia.rol.predefinido and membresia.rol.nombre == ADMINISTRADOR_NEGOCIO):
-        codigos -= PERMISOS_GESTION_SUCURSALES
+        codigos -= PERMISOS_GESTION_NEGOCIO
     if permiso is not None and permiso not in codigos:
         raise PermissionDenied()
     return ContextoNegocio(membresia.negocio, membresia, codigos)
@@ -77,7 +77,7 @@ def obtener_recurso_negocio(contexto, queryset, **lookup):
 
 def permisos_delegables(contexto):
     return Permiso.objects.filter(ambito=Permiso.Ambito.NEGOCIO, codigo__in=contexto.permisos).exclude(
-        codigo__in=PERMISOS_GESTION_SUCURSALES,
+        codigo__in=PERMISOS_GESTION_NEGOCIO,
     ).order_by("id")
 
 

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { ApiException } from '../../../../api/errors'
-import { aEnteroEscalado, formatearDecimal } from '../../../../lib/decimales'
+import { aEnteroEscalado } from '../../../../lib/decimales'
+import { mostrarCantidadCarrito, validarCantidadCarrito } from './cantidadCarrito'
 import type { LineaVentaDraft } from '../../draft'
 import type { CarritoVentaProps } from '../shared/contracts'
 
@@ -11,22 +12,6 @@ interface Props {
   busy: boolean
   onCambiarCantidad: CarritoVentaProps['onCambiarCantidad']
   onQuitar: CarritoVentaProps['onQuitar']
-}
-
-function interpretarCantidad(texto: string, unidad?: LineaVentaDraft['producto']['unidad']): { valor: string } | { error: string } {
-  const limpio = texto.trim()
-  if (!limpio) return { error: 'Escribe una cantidad.' }
-  try {
-    const escalado = aEnteroEscalado(limpio, { escala: 3, precision: 14, campo: 'cantidad', unidad })
-    if (escalado <= 0n) return { error: 'Debe ser mayor que cero.' }
-    return { valor: formatearDecimal(escalado) }
-  } catch (error) {
-    if (!(error instanceof ApiException)) throw error
-    if (!/^\d+(?:\.\d+)?$/.test(limpio)) return { error: 'Número inválido.' }
-    if (unidad === 'unidad' && limpio.includes('.')) return { error: 'Solo enteros.' }
-    if ((limpio.split('.')[1] ?? '').length > 3) return { error: 'Máx. 3 decimales.' }
-    return { error: 'Fuera de rango.' }
-  }
 }
 
 function superaDisponible(linea: LineaVentaDraft): boolean {
@@ -39,29 +24,27 @@ function superaDisponible(linea: LineaVentaDraft): boolean {
 
 export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, onQuitar }: Props) {
   const { producto } = linea
-  const [texto, setTexto] = useState(linea.cantidad)
+  const [texto, setTexto] = useState(mostrarCantidadCarrito(linea.cantidad))
   const [previa, setPrevia] = useState(linea.cantidad)
   const [aviso, setAviso] = useState<string | null>(null)
-  if (previa !== linea.cantidad) { setPrevia(linea.cantidad); setTexto(linea.cantidad); setAviso(null) }
+  if (previa !== linea.cantidad) { setPrevia(linea.cantidad); setTexto(mostrarCantidadCarrito(linea.cantidad)); setAviso(null) }
 
   const avisoId = 'nv-qty-aviso-' + producto.id
-  const unidadMostrada = linea.presentacion ? linea.presentacion.nombre : producto.unidad
 
   function aplicar() {
-    const unidad = linea.presentacion ? undefined : producto.unidad
-    const resultado = interpretarCantidad(texto, unidad)
-    if ('error' in resultado) {
-      setAviso(resultado.error)
-      setTexto(linea.cantidad)
-      return
+    let cantidad: string
+    try { cantidad = validarCantidadCarrito(texto) }
+    catch (error) {
+      if (!(error instanceof ApiException)) throw error
+      setAviso(error.detail); setTexto(mostrarCantidadCarrito(linea.cantidad)); return
     }
-    setTexto(resultado.valor)
-    if (resultado.valor === linea.cantidad) { setAviso(null); return }
+    setTexto(mostrarCantidadCarrito(cantidad))
+    if (cantidad === linea.cantidad) { setAviso(null); return }
     try {
-      onCambiarCantidad(producto.id, resultado.valor, linea.presentacion?.id ?? null)
+      onCambiarCantidad(producto.id, cantidad, linea.presentacion?.id ?? null)
       setAviso(null)
     } catch (error) {
-      setTexto(linea.cantidad)
+      setTexto(mostrarCantidadCarrito(linea.cantidad))
       if (error instanceof ApiException) setAviso(error.message)
       else if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
     }
@@ -86,7 +69,6 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
           </div>
         )}
       </td>
-      <td style={{ whiteSpace: 'nowrap', fontSize: '.75rem' }}>{unidadMostrada}</td>
       <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--text)' }}>
         ${linea.precio_unitario_esperado}
       </td>
@@ -97,7 +79,7 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
           name={'cantidad-' + producto.id}
           value={texto}
           disabled={busy}
-          inputMode={!linea.presentacion && producto.unidad === 'unidad' ? 'numeric' : 'decimal'}
+          inputMode="numeric" pattern="[0-9]*"
           autoComplete="off"
           aria-label={`Cantidad de ${producto.nombre}${linea.presentacion ? ` (${linea.presentacion.nombre})` : ''}`}
           aria-invalid={aviso ? true : undefined}
@@ -108,7 +90,10 @@ export function LineaCarritoVenta({ linea, subtotal, busy, onCambiarCantidad, on
         />
         {aviso && <span role="alert" id={avisoId} className="nv-qty-error">{aviso}</span>}
         {!aviso && superaDisponible(linea) && (
-          <span className="nv-qty-warn">⚠ Supera disp. ({producto.disponible})</span>
+          <span className="nv-qty-warn" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4m0 4h.01"/></svg>
+            Supera disp. ({producto.disponible})
+          </span>
         )}
       </td>
       <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--text)' }}>

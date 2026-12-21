@@ -14,7 +14,7 @@ from .validacion import MAX_ENTERO_SEGURO
 
 
 PERMISOS_LECTURA_CONFIGURACION = frozenset(PERMISOS_NEGOCIO) - {
-    "listar_roles", "crear_rol", "listar_membresias", "crear_membresia", "asignar_rol",
+    "consultar_suscripcion", "solicitar_suscripcion", "listar_sucursales", "crear_sucursal", "listar_roles", "crear_rol", "listar_membresias", "crear_membresia", "asignar_rol",
 }
 
 

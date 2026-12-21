@@ -70,7 +70,7 @@ class LotesApiTests(TestCase):
         self.assertEqual(cliente.get(self.url(), {"search": "prox"}).data["count"], 1)
         detalle = cliente.get(self.url(sufijo=f"{self.sin_fecha.pk}/")).data
         self.assertEqual((detalle["vendible"], detalle["producto_id"]), ("4.000", self.p.pk))
-        for parametros in ({"estado": "otro"}, {"con_stock": "1"}, {"page_size": 10}):
+        for parametros in ({"estado": "otro"}, {"con_stock": "1"}, {"page_size": 41}):
             self.assertEqual(cliente.get(self.url(), parametros).status_code, 400, parametros)
         self.assertEqual(cliente.get(self.url(), {"page": 9}).status_code, 404)
 

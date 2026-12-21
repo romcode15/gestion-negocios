@@ -1,5 +1,21 @@
 # API y seguridad
 
+## Planes mensuales
+
+GET/POST `/api/v1/negocios/{negocio_id}/suscripcion/` requiere administrador
+general de la sede principal y `consultar_suscripcion` / `solicitar_suscripcion`
+respectivamente. Los permisos no se delegan ni se heredan en sucursales. GET
+devuelve planes y solicitud pendiente; POST recibe solo `{plan_id}` y devuelve
+201. La solicitud no realiza cobros ni activa suscripciones. Una repetición del
+mismo plan conserva su solicitud; elegir otro reemplaza la anterior con historial.
+Se serializa bajo bloqueo y la base impone una pendiente por negocio.
+
+El catálogo propuesto inicial es Básico USD 20, Pro USD 40 y Empresa USD 80 al
+mes, con beneficios comerciales; no impone cuotas sobre funciones existentes.
+Las migraciones aditivas preparan catálogo y permisos sin reiniciar el seeder.
+Los listados ahora admiten `page_size` de 1 a 40, manteniendo el valor anterior
+cuando se omite. El frontend solicita bloques de 40 y muestra 10 filas por página.
+
 La [ampliación de sucursales #169](SUCURSALES.md) agrega GET/POST
 `negocios/{negocio_id}/sucursales/`, metadatos de matriz en la sesión y el rol
 Administrador de sucursal. Los permisos de gestión de sucursales son exclusivos

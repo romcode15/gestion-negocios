@@ -77,8 +77,9 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
             Buscar
           </Button>
           {search && (
-            <Button type="button" variant="secondary" size="sm" onClick={() => { setTexto(''); setSearch(''); setPage(1) }}>
-              ✕
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setTexto(''); setSearch(''); setPage(1) }}
+              aria-label="Limpiar búsqueda">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </Button>
           )}
         </form>
@@ -109,11 +110,13 @@ export function SelectorProductosVenta({ onAgregar, busy = false, productosEnCar
         {data && (data.previous !== null || data.next !== null) && (
           <div className="nv-pagination" style={{ marginTop: '12px' }}>
             <Button type="button" variant="secondary" size="sm" aria-label="Anterior" disabled={data.previous === null || pending} onClick={() => setPage((p) => p - 1)}>
-              ← Anterior
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Anterior
             </Button>
             <span>Página {page}</span>
             <Button type="button" variant="secondary" size="sm" aria-label="Siguiente" disabled={data.next === null || pending} onClick={() => setPage((p) => p + 1)}>
-              Siguiente →
+              Siguiente
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </Button>
           </div>
         )}

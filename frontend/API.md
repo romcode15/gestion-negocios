@@ -1,5 +1,19 @@
 # API tipada y cliente HTTP
 
+## Equipo, planes y paginación
+
+`Equipo y accesos` mantiene las relaciones usuario/local/rol. `Membresías y
+planes` presenta los paquetes mensuales desde `features/suscripciones/api.ts`:
+GET `/negocios/{id}/suscripcion/` devuelve `{planes,solicitud}` y POST envía
+`{plan_id}`. La respuesta 201 es una solicitud pendiente, nunca un pago.
+Precios como cadenas decimales, cookies/CSRF y cancelación comunes. Véase
+[PLANES.md](PLANES.md) para propuesta, permisos y preparación.
+
+El transporte solicita `page_size=40`; la tabla compartida presenta 10 filas y
+navega localmente dentro del bloque. El carrito admite enteros positivos y
+muestra `1`, conservando el payload decimal exacto `1.000`. Omite la columna
+de unidad y mantiene las conversiones e históricos del contrato de ventas.
+
 ## Sucursales · #169
 
 `features/sucursales/api.ts` consume GET/POST

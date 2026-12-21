@@ -138,7 +138,7 @@ class ExistenciasTests(TestCase):
         list_path = schema["paths"]["/api/v1/negocios/{negocio_id}/existencias/"]
         self.assertEqual(set(list_path), {"get"})
         self.assertEqual({p["name"] for p in list_path["get"]["parameters"]},
-                         {"negocio_id", "page", "search", "categoria_id", "activo", "bajo_minimo"})
+                         {"negocio_id", "page", "page_size", "search", "categoria_id", "activo", "bajo_minimo"})
         self.assertEqual(set(schema["components"]["schemas"]["Existencia"]["properties"]),
                          {"id", "negocio_id", "producto", "cantidad", "stock_minimo", "bajo_minimo", "version",
                       "control_lotes", "vendible", "no_vendible"})
